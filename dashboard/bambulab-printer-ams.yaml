@@ -1,0 +1,673 @@
+type: custom:button-card
+entity: sensor.x1c_progression_de_l_impression
+show_name: false
+show_icon: false
+show_state: false
+triggers_update:
+  - sensor.x1c_progression_de_l_impression
+  - sensor.x1c_couche_actuelle
+  - sensor.x1c_nombre_total_de_couches
+  - sensor.x1c_temps_restant
+  - sensor.x1c_temperature_de_la_buse
+  - sensor.x1c_temperature_cible_de_la_buse
+  - sensor.x1c_temperature_du_lit
+  - sensor.x1c_temperature_cible_du_lit
+  - binary_sensor.x1c_en_ligne
+  - binary_sensor.x1c_erreur_d_impression
+  - switch.x1c
+  - image.x1c_image_du_modele
+  - sensor.x1c_etape_actuelle
+  - button.x1c_pause
+  - button.x1c_reprise
+  - button.x1c_arret
+  - binary_sensor.ams_1_actif
+  - sensor.ams_1_emplacement_1
+  - sensor.ams_1_emplacement_2
+  - sensor.ams_1_emplacement_3
+  - sensor.ams_1_emplacement_4
+  - sensor.ams_1_humidite
+  - sensor.ams_1_indice_d_humidite
+  - sensor.ams_1_statut
+  - sensor.ams_1_temperature
+  - input_boolean.affichage_camera_x1c
+  - camera.x1c_camera
+styles:
+  card:
+    - padding: 18px
+    - border-radius: 22px
+    - background: linear-gradient(145deg,#192b40,#0c1726 75%)
+    - border: 1px solid
+    - box-shadow: 0 10px 24px
+    - overflow: hidden
+  grid:
+    - grid-template-areas: >-
+        "header header" "visual info" "ams ams" "progress progress" "controls
+        controls"
+    - grid-template-columns: 1fr 1fr
+    - grid-template-rows: auto 190px auto auto auto
+    - column-gap: 14px
+    - row-gap: 14px
+  custom_fields:
+    header:
+      - grid-area: header
+    visual:
+      - grid-area: visual
+      - min-width: 0
+    info:
+      - grid-area: info
+      - min-width: 0
+    ams:
+      - grid-area: ams
+      - min-width: 0
+    progress:
+      - grid-area: progress
+    controls:
+      - grid-area: controls
+custom_fields:
+  header: |
+    [[[
+      const onlineEntity = states['binary_sensor.x1c_en_ligne'];
+      const errorEntity = states['binary_sensor.x1c_erreur_d_impression'];
+
+      const online = onlineEntity && onlineEntity.state === 'on';
+      const error = errorEntity && errorEntity.state === 'on';
+
+      const status = error ? 'ERREUR' : !online ? 'HORS LIGNE' : 'EN LIGNE';
+      const color = error ? '#ff6262' : online ? '#62e6bd' : '#8795a7';
+
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:22px;font-weight:800;color:#f4f7fc;letter-spacing:.3px">
+              BAMBU LAB X1 CARBON
+            </div>
+            <div style="font-size:11px;color:#91a9c2;letter-spacing:2px;margin-top:4px">
+              3D PRINTING
+            </div>
+          </div>
+          <div style="color:${color};font-size:10px;font-weight:800;letter-spacing:1px">
+            ● ${status}
+          </div>
+        </div>`;
+    ]]]
+  visual: |
+    [[[
+      const imageEntity = states['image.x1c_image_du_modele'];
+      const stageEntity = states['sensor.x1c_etape_actuelle'];
+      const onlineEntity = states['binary_sensor.x1c_en_ligne'];
+
+      const pic = imageEntity && imageEntity.attributes
+        ? imageEntity.attributes.entity_picture
+        : null;
+
+      const stage = stageEntity ? stageEntity.state : 'idle';
+      const online = onlineEntity && onlineEntity.state === 'on';
+
+      const activeStages = [
+        'preparing_ams',
+        'waiting_for_heated_temperature',
+        'waiting_for_heatbed_temperature',
+        'heating_hotend',
+        'heating_chamber',
+        'printing',
+        'paused_user',
+        'paused_gcode',
+        'filament_loading',
+        'calibrating_extrusion'
+      ];
+
+      const printing = online && activeStages.includes(stage)
+        && imageEntity
+        && imageEntity.state !== 'unavailable'
+        && imageEntity.state !== 'unknown'
+        && !!pic;
+
+      const src = printing
+        ? pic
+        : '/local/korsios_x1c_ams_illustration.png';
+
+      return `
+        <div style="
+          height:190px;
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          background:radial-gradient(ellipse,#29455b 0%,#15283a 55%,transparent 78%);
+          border-radius:16px;
+          overflow:hidden;
+        ">
+          <img src="${src}" style="
+            width:100%;
+            height:100%;
+            object-fit:contain;
+            display:block;
+          ">
+        </div>`;
+    ]]]
+  info: |
+    [[[
+      const get = id => states[id] ? states[id].state : null;
+      const stage = get('sensor.x1c_etape_actuelle');
+      const idle = stage === 'idle';
+
+      const val = (id, unit='') => {
+        const s = get(id);
+        return s && s !== 'unknown' && s !== 'unavailable'
+          ? s + unit
+          : '—';
+      };
+
+      const currentLayer = idle ? '0' : val('sensor.x1c_couche_actuelle');
+      const totalLayers = idle ? '0' : val('sensor.x1c_nombre_total_de_couches');
+
+      const rawTime = get('sensor.x1c_temps_restant');
+      let remaining = '0 min';
+
+      if (!idle && rawTime !== null &&
+          rawTime !== 'unknown' &&
+          rawTime !== 'unavailable' &&
+          Number.isFinite(Number(rawTime))) {
+
+        const totalMinutes = Math.max(0, Math.round(Number(rawTime) * 60));
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+
+        remaining = hours > 0
+          ? `${hours} h ${minutes} min`
+          : `${minutes} min`;
+      }
+
+      const nozzle = val('sensor.x1c_temperature_de_la_buse','°');
+      const nozzleTarget = val('sensor.x1c_temperature_cible_de_la_buse','°');
+      const bed = val('sensor.x1c_temperature_du_lit','°');
+      const bedTarget = val('sensor.x1c_temperature_cible_du_lit','°');
+
+      return `
+        <div style="
+          height:190px;
+          display:flex;
+          flex-direction:column;
+          justify-content:center;
+          gap:12px;
+        ">
+          <div style="color:#8fa9c3;font-size:10px;letter-spacing:1.5px;font-weight:700">
+            INFORMATIONS
+          </div>
+
+          <div>
+            <div style="color:#8fa9c3;font-size:11px">COUCHE</div>
+            <b style="color:#f4f7fc;font-size:19px">${currentLayer} / ${totalLayers}</b>
+          </div>
+
+          <div>
+            <div style="color:#8fa9c3;font-size:11px">BUSE</div>
+            <b style="color:#ffd17a;font-size:17px">${nozzle} / ${nozzleTarget} C</b>
+          </div>
+
+          <div>
+            <div style="color:#8fa9c3;font-size:11px">PLATEAU</div>
+            <b style="color:#62d8ef;font-size:17px">${bed} / ${bedTarget} C</b>
+          </div>
+
+          <div>
+            <div style="color:#8fa9c3;font-size:11px">TEMPS RESTANT</div>
+            <b style="color:#f4f7fc;font-size:16px">${remaining}</b>
+          </div>
+        </div>`;
+    ]]]
+  ams: |
+    [[[
+      const getEntity = id => states[id];
+
+      const valid = value =>
+        value !== undefined &&
+        value !== null &&
+        value !== 'unknown' &&
+        value !== 'unavailable';
+
+      const mask = '/local/bambu/filament_couleur.png';
+      const reflections = '/local/bambu/filament_reflets_11.png';
+      const spool = '/local/bambu/bobine_sans_filament.png';
+      const emptyspool = '/local/bambu/bobine_vide.png';
+      
+      const slots = [1, 2, 3, 4].map(n => {
+
+        const entity = getEntity(`sensor.ams_1_emplacement_${n}`);
+        const a = entity?.attributes || {};
+
+        const empty = a.empty === true || entity?.state === 'empty';
+        const active = a.active === true || a.in_extruder === true;
+
+        let color = a.color || '#263a50';
+
+        if (typeof color === 'string' && color.length === 9) {
+          color = color.slice(0, 7);
+        }
+
+        const material = empty ? 'VIDE' : (a.type || 'FILAMENT');
+        const name = empty ? 'Aucun filament' : (a.name || material);
+
+        const remain = Number(a.remain);
+
+        const percent = !empty && Number.isFinite(remain) && remain >= 0
+          ? Math.min(100, Math.max(0, remain))
+          : null;
+
+        const border = active ? '#ffd17a' : '#344b63';
+
+        const status = active
+          ? '<span style="color:#ffd17a;font-weight:800">● ACTIVE</span>'
+          : empty
+            ? '<span style="color:#71869b">VIDE</span>'
+            : '<span style="color:#91a9c2">PRÊTE</span>';
+
+        // Bobine vide : structure blanche + stries grises au premier plan.
+        // Bobine chargée : couleur + reflets + structure.
+
+        // Bobine vide : une seule image.
+        // Bobine chargée : couleur + reflets + structure.
+
+        const spoolImage = empty
+          ? `
+            <img src="${emptyspool}?v=1" style="
+              position:absolute;
+              inset:0;
+              width:100%;
+              height:100%;
+              object-fit:contain;
+              pointer-events:none;
+            ">
+          `
+          : `
+            <!-- 1. COULEUR DYNAMIQUE -->
+            <div style="
+              position:absolute;
+              inset:0;
+              background:${color};
+              -webkit-mask-image:url('${mask}?v=9');
+              mask-image:url('${mask}?v=9');
+              -webkit-mask-repeat:no-repeat;
+              mask-repeat:no-repeat;
+              -webkit-mask-position:center;
+              mask-position:center;
+              -webkit-mask-size:contain;
+              mask-size:contain;
+            "></div>
+
+            <!-- 2. STRIES, REFLETS ET OMBRES -->
+            <img src="${reflections}?v=9" style="
+              position:absolute;
+              inset:0;
+              width:100%;
+              height:100%;
+              object-fit:contain;
+              mix-blend-mode:multiply;
+              opacity:1;
+              pointer-events:none;
+            ">
+
+            <!-- 3. STRUCTURE DE LA BOBINE -->
+            <img src="${spool}?v=9" style="
+              position:absolute;
+              inset:0;
+              width:100%;
+              height:100%;
+              object-fit:contain;
+              pointer-events:none;
+            ">
+          `;
+
+        return `
+          <div style="
+            min-width:0;
+            background:linear-gradient(145deg,#192b40,#122236);
+            border:1px solid ${border};
+            border-radius:12px;
+            padding:8px 5px;
+            display:flex;
+            flex-direction:column;
+            align-items:center;
+            gap:5px;
+            box-shadow:${active ? '0 0 12px #ffd17a22' : 'none'};
+          ">
+
+            <!-- IMAGE DE LA BOBINE -->
+            <div style="
+              position:relative;
+              width:100%;
+              height:110px;
+              display:flex;
+              align-items:center;
+              justify-content:center;
+              overflow:hidden;
+            ">
+              <div style="
+                position:relative;
+                width:90%;
+                height:90%;
+                transform:scale(2);
+                transform-origin:center center;
+              ">
+                ${spoolImage}
+              </div>
+            </div>
+
+            <div style="font-size:10px;color:#91a9c2;font-weight:700">
+              SLOT 0${n}
+            </div>
+
+            <div style="
+              font-size:11px;
+              color:#f4f7fc;
+              font-weight:800;
+              text-align:center;
+              overflow-wrap:anywhere;
+            ">
+              ${material}
+            </div>
+
+            <div style="
+              font-size:9px;
+              color:#91a9c2;
+              text-align:center;
+              min-height:22px;
+              overflow-wrap:anywhere;
+            ">
+              ${name}
+            </div>
+
+            ${percent !== null ? `
+              <div style="
+                width:85%;
+                height:4px;
+                background:#263a50;
+                border-radius:10px;
+                overflow:hidden;
+              ">
+                <div style="
+                  height:100%;
+                  width:${percent}%;
+                  background:${active ? '#ffd17a' : '#62d8ef'};
+                  border-radius:10px;
+                "></div>
+              </div>
+
+              <div style="font-size:10px;color:#f4f7fc">
+                ${percent} %
+              </div>
+            ` : `
+              <div style="font-size:10px;color:#71869b">—</div>
+            `}
+
+            <div style="font-size:9px">
+              ${status}
+            </div>
+          </div>`;
+      });
+
+      const humidity = getEntity('sensor.ams_1_humidite')?.state;
+      const temperature = getEntity('sensor.ams_1_temperature')?.state;
+      const index = getEntity('sensor.ams_1_indice_d_humidite')?.state;
+      const amsActive = getEntity('binary_sensor.ams_1_actif')?.state === 'on';
+      const amsStatus = getEntity('sensor.ams_1_statut')?.state;
+      const showCamera =
+        getEntity('input_boolean.affichage_camera_x1c')?.state === 'on';
+
+      if (showCamera) {
+        const cameraState = getEntity('camera.x1c_camera');
+
+        return html`
+          <div style="
+            width:100%;
+            height:350px;
+            position:relative;
+            background:#080e17;
+            border:1px solid #344b63;
+            border-radius:16px;
+            overflow:hidden;
+          ">
+            <ha-camera-stream
+              .hass=${hass}
+              .stateObj=${cameraState}
+              .camera=${'camera.x1c_camera'}
+              style="
+                display:block;
+                width:100%;
+                height:100%;
+              "
+            ></ha-camera-stream>
+          </div>
+        `;
+      }
+
+      return `
+        <div style="
+          background:linear-gradient(145deg,#192b40,#0c1726);
+          border:1px solid #344b63;
+          border-radius:16px;
+          padding:12px;
+        ">
+
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:10px;
+          ">
+            <div>
+              <div style="
+                color:#f4f7fc;
+                font-size:13px;
+                font-weight:800;
+                letter-spacing:1px;
+              ">
+                AMS · BOBINES
+              </div>
+              <div style="color:#91a9c2;font-size:9px;margin-top:3px">
+                BAMBU AUTOMATIC MATERIAL SYSTEM
+              </div>
+            </div>
+
+            <div style="
+              color:${amsActive ? '#62e6bd' : '#8795a7'};
+              font-size:9px;
+              font-weight:800;
+            ">
+              ● ${amsActive ? 'ACTIF' : 'EN VEILLE'}
+            </div>
+          </div>
+
+          <div style="
+            display:grid;
+            grid-template-columns:repeat(4,minmax(0,1fr));
+            gap:6px;
+          ">
+            ${slots.join('')}
+          </div>
+
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            gap:8px;
+            flex-wrap:wrap;
+            margin-top:12px;
+            padding-top:10px;
+            border-top:1px solid #344b63;
+          ">
+            <div style="font-size:10px;color:#91a9c2">
+              HUMIDITÉ
+              <b style="color:#62d8ef;margin-left:4px">
+                ${valid(humidity) ? humidity + ' %' : '—'}
+              </b>
+              ${valid(index) ? `<span style="color:#71869b"> · ${index}</span>` : ''}
+            </div>
+
+            <div style="font-size:10px;color:#91a9c2">
+              TEMPÉRATURE
+              <b style="color:#ffd17a;margin-left:4px">
+                ${valid(temperature) ? temperature + ' °C' : '—'}
+              </b>
+            </div>
+          </div>
+
+          ${valid(amsStatus) ? `
+            <div style="
+              font-size:9px;
+              color:#71869b;
+              text-align:center;
+              margin-top:7px;
+            ">
+              ÉTAT AMS : ${amsStatus}
+            </div>
+          ` : ''}
+
+        </div>`;
+    ]]]
+  progress: |
+    [[[
+      const stage = states['sensor.x1c_etape_actuelle']?.state;
+
+      const raw = stage === 'idle'
+        ? 0
+        : Number(states['sensor.x1c_progression_de_l_impression']?.state);
+
+      const p = Number.isFinite(raw)
+        ? Math.min(100, Math.max(0, raw))
+        : 0;
+
+      return `
+        <div style="padding:5px 0">
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:9px;
+          ">
+            <span style="
+              color:#a8bed3;
+              font-size:11px;
+              font-weight:700;
+              letter-spacing:1.5px;
+            ">
+              PROGRESSION
+            </span>
+            <b style="font-size:22px;color:#fff">${p.toFixed(0)}%</b>
+          </div>
+
+          <div style="
+            height:9px;
+            border-radius:20px;
+            background:#263a50;
+            overflow:hidden;
+          ">
+            <div style="
+              height:100%;
+              width:${p}%;
+              border-radius:20px;
+              background:linear-gradient(90deg,#28b8d7,#68e5db);
+              box-shadow:0 0 12px #38cde688;
+            "></div>
+          </div>
+        </div>`;
+    ]]]
+  controls:
+    card:
+      type: horizontal-stack
+      cards:
+        - type: custom:button-card
+          entity: input_boolean.affichage_camera_x1c
+          name: |
+            [[[
+              return entity.state === 'on' ? 'AMS' : 'Caméra';
+            ]]]
+          icon: |
+            [[[
+              return entity.state === 'on' ? 'mdi:database' : 'mdi:video';
+            ]]]
+          tap_action:
+            action: call-service
+            service: input_boolean.toggle
+            target:
+              entity_id: input_boolean.affichage_camera_x1c
+          styles:
+            card:
+              - background: '#243b52'
+              - border: 1px solid
+              - border-radius: 12px
+            name:
+              - color: '#e5f1ff'
+              - font-size: 11px
+            icon:
+              - color: '#66d9ef'
+        - type: custom:button-card
+          entity: switch.x1c
+          name: Alimentation
+          icon: mdi:power
+          tap_action:
+            action: toggle
+          styles:
+            card:
+              - background: '#243b52'
+              - border: 1px solid
+              - border-radius: 12px
+            name:
+              - color: '#e5f1ff'
+              - font-size: 11px
+            icon:
+              - color: '#ffd17a'
+        - type: custom:button-card
+          name: Pause
+          icon: mdi:pause
+          tap_action:
+            action: call-service
+            service: button.press
+            target:
+              entity_id: button.x1c_pause
+          styles:
+            card:
+              - background: '#243b52'
+              - border: 1px solid
+              - border-radius: 12px
+            name:
+              - color: '#e5f1ff'
+              - font-size: 11px
+            icon:
+              - color: '#ffd17a'
+        - type: custom:button-card
+          name: Reprise
+          icon: mdi:play
+          tap_action:
+            action: call-service
+            service: button.press
+            target:
+              entity_id: button.x1c_reprise
+          styles:
+            card:
+              - background: '#243b52'
+              - border: 1px solid
+              - border-radius: 12px
+            name:
+              - color: '#e5f1ff'
+              - font-size: 11px
+            icon:
+              - color: '#62e6bd'
+        - type: custom:button-card
+          name: Arrêt
+          icon: mdi:stop
+          tap_action:
+            action: call-service
+            service: button.press
+            target:
+              entity_id: button.x1c_arret
+          confirmation:
+            text: Confirmer l'arrêt de l'impression ?
+          styles:
+            card:
+              - background: '#422a35'
+              - border: 1px solid
+              - border-radius: 12px
+            name:
+              - color: '#ffe2e6'
+              - font-size: 11px
+            icon:
+              - color: '#ff727f'
