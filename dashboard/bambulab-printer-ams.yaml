@@ -1,5 +1,46 @@
 type: custom:button-card
 entity: sensor.x1c_progression_de_l_impression
+
+variables:
+  printer:
+    name: "Bambu Lab X1 Carbon"
+    progress: sensor.x1c_progression_de_l_impression
+    current_layer: sensor.x1c_couche_actuelle
+    total_layers: sensor.x1c_nombre_total_de_couches
+    remaining_time: sensor.x1c_temps_restant
+    stage: sensor.x1c_etape_actuelle
+    online: binary_sensor.x1c_en_ligne
+    error: binary_sensor.x1c_erreur_d_impression
+    nozzle_temperature: sensor.x1c_temperature_de_la_buse
+    nozzle_target: sensor.x1c_temperature_cible_de_la_buse
+    bed_temperature: sensor.x1c_temperature_du_lit
+    bed_target: sensor.x1c_temperature_cible_du_lit
+    model_image: image.x1c_image_du_modele
+    camera: camera.x1c_camera
+    power: switch.x1c
+    pause: button.x1c_pause
+    resume: button.x1c_reprise
+    stop: button.x1c_arret
+
+  ams:
+    enabled: true
+    active: binary_sensor.ams_1_actif
+    humidity: sensor.ams_1_humidite
+    humidity_index: sensor.ams_1_indice_d_humidite
+    temperature: sensor.ams_1_temperature
+    status: sensor.ams_1_statut
+    slots:
+      - sensor.ams_1_emplacement_1
+      - sensor.ams_1_emplacement_2
+      - sensor.ams_1_emplacement_3
+      - sensor.ams_1_emplacement_4
+
+  display:
+    show_camera: true
+    show_ams: true
+    show_temperatures: true
+    show_controls: true
+
 show_name: false
 show_icon: false
 show_state: false
