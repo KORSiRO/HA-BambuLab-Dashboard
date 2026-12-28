@@ -1,12 +1,10 @@
 
 # KORSiRO Home Assistant Bambu Lab Dashboard
-# Universal entity configuration
-# Version: 0.2.0
+# Universal entity configuration example
 
-bambu_printer:
+korsios_bambu:
   printer:
-    name: "Bambu Lab"
-    model: "X1 Carbon"
+    name: "Bambu Lab X1 Carbon"
 
     entities:
       progress: sensor.x1c_progression_de_l_impression
@@ -32,6 +30,7 @@ bambu_printer:
 
   ams:
     enabled: true
+
     modules:
       - name: "AMS 1"
         active: binary_sensor.ams_1_actif
