@@ -38,12 +38,13 @@ into your Home Assistant dashboard configuration.
 
 ### 2. Install the image assets
 
-Copy the contents of `www/bambu/` into:
+Copy the contents of `www` into:
 
-`/config/www/bambu/`
+`/config/www`
 
 The resulting paths must be:
 
+- `/config/www/x1c_ams_illustration.png`
 - `/config/www/bambu/filament_couleur.png`
 - `/config/www/bambu/filament_reflets.png`
 - `/config/www/bambu/bobine_sans_filament.png`
