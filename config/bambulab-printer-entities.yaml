@@ -3,7 +3,7 @@
 # Universal entity configuration
 # Version: 0.2.0
 
-korsios_bambu:
+bambu_printer:
   printer:
     name: "Bambu Lab"
     model: "X1 Carbon"
