@@ -69,6 +69,7 @@ HA-BambuLab-Dashboard/
 ├── dashboard/
 │   └── korsios-x1c-ams.yaml
 ├── www/
+│   └── x1c_ams_illustration.png
 │   └── bambu/
 │       ├── filament_couleur.png
 │       ├── filament_reflets.png
