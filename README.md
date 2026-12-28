@@ -66,6 +66,8 @@ Make sure your camera entity is available and replace `camera.x1c_camera` if nec
 
 ```text
 HA-BambuLab-Dashboard/
+├── config
+│   └── bambulab-printer-entities.yaml
 ├── dashboard/
 │   └── korsios-x1c-ams.yaml
 ├── www/
