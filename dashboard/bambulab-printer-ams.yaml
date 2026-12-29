@@ -114,7 +114,7 @@ custom_fields:
       const error = errorEntity && errorEntity.state === 'on';
 
       const status = error ? 'ERREUR' : !online ? 'HORS LIGNE' : 'EN LIGNE';
-      const color = error ? '#ff6262' : online ? '#62e6bd' : '#8795a7';
+      const color = error || !online ? '#ff6262' : '#62e6bd';
 
       return `
         <div style="display:flex;justify-content:space-between;align-items:center">
@@ -259,7 +259,8 @@ custom_fields:
   ams: |
     [[[
       const getEntity = id => states[id];
-
+      const printerOnline = getEntity('variables.printer.online')?.state === 'on';
+    
       const valid = value =>
         value !== undefined &&
         value !== null &&
@@ -268,7 +269,7 @@ custom_fields:
 
       const mask = '/local/bambu/filament_couleur.png';
       const reflections = '/local/bambu/filament_reflets_11.png';
-      const spool = '/local/bambu/bobine_sans_filament.png';
+      const spool = '/local/bambu/bobine_vide.png';
       const emptyspool = '/local/bambu/bobine_vide.png';
       
       const slots = [1, 2, 3, 4].map(n => {
@@ -277,7 +278,8 @@ custom_fields:
         const a = entity?.attributes || {};
 
         const empty = a.empty === true || entity?.state === 'empty';
-        const active = a.active === true || a.in_extruder === true;
+        const active = printerOnline &&
+          (a.active === true || a.in_extruder === true);
 
         let color = a.color || '#263a50';
 
@@ -308,19 +310,31 @@ custom_fields:
         // Bobine vide : une seule image.
         // Bobine chargée : couleur + reflets + structure.
 
+        
         const spoolImage = empty
           ? `
-            <img src="${emptyspool}?v=1" style="
+            <img src="${emptyspool}?v=10" style="
               position:absolute;
               inset:0;
               width:100%;
               height:100%;
               object-fit:contain;
-              pointer-events:none;
+              z-index:1;
             ">
           `
           : `
-            <!-- 1. COULEUR DYNAMIQUE -->
+            <!-- 1. BOBINE EN ARRIÈRE-PLAN -->
+            <img src="${spool}?v=10" style="
+              position:absolute;
+              inset:0;
+              width:100%;
+              height:100%;
+              object-fit:contain;
+              z-index:1;
+              pointer-events:none;
+            ">
+
+            <!-- 2. COULEUR AU PREMIER PLAN -->
             <div style="
               position:absolute;
               inset:0;
@@ -333,9 +347,10 @@ custom_fields:
               mask-position:center;
               -webkit-mask-size:contain;
               mask-size:contain;
+              z-index:2;
             "></div>
 
-            <!-- 2. STRIES, REFLETS ET OMBRES -->
+            <!-- 3. REFLETS AU PREMIER PLAN -->
             <img src="${reflections}?v=9" style="
               position:absolute;
               inset:0;
@@ -343,21 +358,12 @@ custom_fields:
               height:100%;
               object-fit:contain;
               mix-blend-mode:multiply;
-              opacity:1;
-              pointer-events:none;
-            ">
-
-            <!-- 3. STRUCTURE DE LA BOBINE -->
-            <img src="${spool}?v=9" style="
-              position:absolute;
-              inset:0;
-              width:100%;
-              height:100%;
-              object-fit:contain;
+              opacity:0.8;
+              z-index:3;
               pointer-events:none;
             ">
           `;
-
+    
         return `
           <div style="
             min-width:0;
@@ -449,8 +455,13 @@ custom_fields:
       const humidity = getEntity(variables.ams.humidity)?.state;
       const temperature = getEntity(variables.ams.temperature)?.state;
       const index = getEntity(variables.ams.humidity_index)?.state;
-      const amsActive = getEntity(variables.ams.active)?.state === 'on';
-      const amsStatus = getEntity(variables.ams.status)?.state;
+
+      const amsActive =
+        printerOnline &&
+        getEntity('variables.ams.active')?.state === 'on';
+      const amsStatus = printerOnline
+        ? getEntity('variables.ams.status')?.state
+        : 'HORS LIGNE';
       const showCamera =
         variables.display.show_camera &&
         getEntity('input_boolean.affichage_camera_x1c')?.state === 'on';
@@ -511,11 +522,11 @@ custom_fields:
             </div>
 
             <div style="
-              color:${amsActive ? '#62e6bd' : '#8795a7'};
+              color:${!printerOnline ? '#ff6262' : amsActive ? '#62e6bd' : '#8795a7'};
               font-size:9px;
               font-weight:800;
             ">
-              ● ${amsActive ? 'ACTIF' : 'EN VEILLE'}
+              ● ${!printerOnline ? 'HORS LIGNE' : amsActive ? 'ACTIF' : 'EN VEILLE'}
             </div>
           </div>
 
