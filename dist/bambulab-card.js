@@ -320,11 +320,13 @@ var BambuLabCardEditor = class extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._config = null;
     this._hass = null;
+    this._printerNameDraft = null;
   }
   setConfig(config) {
     if (!this._config) {
       this._config = normalizeConfig(config);
       this._config.ams.modules ??= [];
+      this._printerNameDraft = this._config.printer.name || "";
     }
     if (!this.shadowRoot.querySelector("#printerName")) {
       this.render();
@@ -584,7 +586,9 @@ var BambuLabCardEditor = class extends HTMLElement {
 
           <input
             id="printerName"
-            value="${this._config.printer.name || ""}"
+            value="${this.escapeHTML(
+      this._printerNameDraft ?? this._config.printer.name ?? ""
+    )}"
           />
         </div>
 
@@ -731,11 +735,16 @@ var BambuLabCardEditor = class extends HTMLElement {
         </button>
       </div>
     `;
-    this.shadowRoot.querySelector("#printerName").addEventListener("change", (event) => {
+    const printerNameInput = this.shadowRoot.querySelector("#printerName");
+    printerNameInput.addEventListener("input", (event) => {
+      this._printerNameDraft = event.target.value;
+    });
+    printerNameInput.addEventListener("change", (event) => {
+      this._printerNameDraft = event.target.value;
       this.updateConfig(
         "printer",
         "name",
-        event.target.value
+        this._printerNameDraft
       );
     });
     this.shadowRoot.querySelector("#printerModel").addEventListener("change", (event) => {
