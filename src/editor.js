@@ -83,10 +83,12 @@ class BambuLabCardEditor extends HTMLElement {
 
   addModule() {
     const usedNumbers = this._config.ams.modules
-      .map(module => Number(
-        String(module.id || "").replace("ams_", "")
-      ))
-      .filter(number => Number.isInteger(number) && number > 0);
+      .map(module =>
+        Number(String(module.id || "").replace("ams_", ""))
+      )
+      .filter(number =>
+        Number.isInteger(number) && number > 0
+      );
 
     let number = 1;
 
@@ -103,55 +105,69 @@ class BambuLabCardEditor extends HTMLElement {
   }
 
   detectModules() {
-    if (!this._hass) return;
+    if (!this._hass) return 0;
 
     const detected = detectBambuEntities(this._hass);
     const detectedModules = detected.ams.modules || [];
 
-    let added = 0;
+    let updated = 0;
 
     for (const detectedModule of detectedModules) {
-      const alreadyExists = this._config.ams.modules.some(
-        module => module.id === detectedModule.id
+      let module = this._config.ams.modules.find(
+        item => item.id === detectedModule.id
       );
-
-      if (alreadyExists) continue;
 
       const number = Number(
         detectedModule.id.replace("ams_", "")
       );
 
-      const module = createAMSModule(number, "AMS");
+      // Crée le module uniquement s'il n'existe pas.
+      if (!module) {
+        module = createAMSModule(
+          number,
+          "AMS",
+          detectedModule.slot_count
+        );
 
-      module.id = detectedModule.id;
-      module.name = detectedModule.name;
+        module.id = detectedModule.id;
+        module.name = detectedModule.name;
 
-      module.slots = Array.from(
-        { length: 4 },
-        (_, index) =>
-          detectedModule.slots[index]?.entity_id || ""
-      );
+        this._config.ams.modules.push(module);
+      }
 
-      for (const [key, entity] of Object.entries(
-        detectedModule
-      )) {
-        if (key === "slots" || key === "id" || key === "name") {
-          continue;
-        }
+      // Récupère les identifiants des entités AMS.
+      // Les réglages déjà renseignés manuellement sont conservés.
+      const detectedEntities = detectedModule.entities || {};
 
-        if (entity && typeof entity === "object" && entity.entity_id) {
-          module[key] = entity.entity_id;
+      for (const key of Object.keys(AMS_FIELDS)) {
+        if (!module[key] && detectedEntities[key]) {
+          module[key] = detectedEntities[key];
         }
       }
 
-      this._config.ams.modules.push(module);
-      added++;
+      // Récupère les entités des emplacements.
+      const detectedSlots = detectedModule.slots || [];
+
+      const slotCount = Math.max(
+        module.slots?.length || 0,
+        detectedSlots.length
+      );
+
+      module.slots = Array.from(
+        { length: slotCount },
+        (_, index) =>
+          module.slots?.[index] ||
+          detectedSlots[index]?.entity_id ||
+          ""
+      );
+
+      updated++;
     }
 
     this.fireConfigChanged();
     this.render();
 
-    return added;
+    return updated;
   }
 
   updateModule(index, key, value) {
@@ -211,9 +227,10 @@ class BambuLabCardEditor extends HTMLElement {
 
     return `
       <div class="slot-preview">
-        <div class="slot-color"
-          style="background-color:${color}">
-        </div>
+        <div
+          class="slot-color"
+          style="background-color:${color}"
+        ></div>
 
         <div class="slot-details">
           <strong>
@@ -229,7 +246,9 @@ class BambuLabCardEditor extends HTMLElement {
           </span>
 
           <span>
-            ${slot.remaining === null ? "Quantité inconnue" : `${slot.remaining}% restant`}
+            ${slot.remaining === null
+              ? "Quantité inconnue"
+              : `${slot.remaining}% restant`}
           </span>
 
           ${slot.active ? `
@@ -244,7 +263,6 @@ class BambuLabCardEditor extends HTMLElement {
     if (!this._config || !this._hass) return;
 
     const detected = detectBambuEntities(this._hass);
-
     const detectedModules = detected.ams.modules || [];
 
     this.shadowRoot.innerHTML = `
