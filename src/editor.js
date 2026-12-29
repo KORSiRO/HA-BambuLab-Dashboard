@@ -56,7 +56,10 @@ class BambuLabCardEditor extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    this.render();
+
+    if (!this.shadowRoot.querySelector("#printerName")) {
+      this.render();
+    }
   }
 
   fireConfigChanged() {
