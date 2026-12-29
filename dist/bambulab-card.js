@@ -1,17 +1,9 @@
 // src/config.js
 var AMS_MODELS = {
-  "AMS": {
-    slots: 4
-  },
-  "AMS 2 Pro": {
-    slots: 4
-  },
-  "AMS HT": {
-    slots: 1
-  },
-  "AMS Lite": {
-    slots: 4
-  }
+  "AMS": { slots: 4 },
+  "AMS 2 Pro": { slots: 4 },
+  "AMS HT": { slots: 1 },
+  "AMS Lite": { slots: 4 }
 };
 var DEFAULT_CONFIG = {
   type: "custom:bambulab-card",
@@ -46,8 +38,15 @@ var DEFAULT_CONFIG = {
     show_controls: true
   }
 };
-function createAMSModule(index, model = "AMS") {
-  const slotCount = AMS_MODELS[model]?.slots || 4;
+function getAMSModuleSlotCount(model, detectedCount = 0) {
+  const modelSlotCount = AMS_MODELS[model]?.slots;
+  if (Number.isInteger(detectedCount) && detectedCount > 0) {
+    return detectedCount;
+  }
+  return modelSlotCount || 4;
+}
+function createAMSModule(index, model = "AMS", detectedCount = 0) {
+  const slotCount = getAMSModuleSlotCount(model, detectedCount);
   return {
     id: `ams_${index}`,
     name: `AMS ${index}`,
@@ -62,16 +61,19 @@ function createAMSModule(index, model = "AMS") {
 }
 function normalizeAMSModule(module, index) {
   const model = AMS_MODELS[module?.model] ? module.model : "AMS";
-  const slotCount = AMS_MODELS[model].slots;
-  const slots = Array.from(
-    { length: slotCount },
-    (_, slotIndex) => module?.slots?.[slotIndex] || ""
+  const existingSlots = Array.isArray(module?.slots) ? module.slots : [];
+  const slotCount = getAMSModuleSlotCount(
+    model,
+    existingSlots.length
   );
   return {
-    ...createAMSModule(index, model),
+    ...createAMSModule(index, model, slotCount),
     ...module,
     model,
-    slots
+    slots: Array.from(
+      { length: slotCount },
+      (_, slotIndex) => existingSlots[slotIndex] || ""
+    )
   };
 }
 function normalizeConfig(config = {}) {
@@ -97,9 +99,7 @@ function normalizeConfig(config = {}) {
   };
 }
 function getEntity(hass, entityId) {
-  if (!hass || !entityId) {
-    return void 0;
-  }
+  if (!hass || !entityId) return void 0;
   return hass.states[entityId];
 }
 
