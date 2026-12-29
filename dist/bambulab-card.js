@@ -1,5 +1,20 @@
 // src/config.js
+var AMS_MODELS = {
+  "AMS": {
+    slots: 4
+  },
+  "AMS 2 Pro": {
+    slots: 4
+  },
+  "AMS HT": {
+    slots: 1
+  },
+  "AMS Lite": {
+    slots: 4
+  }
+};
 var DEFAULT_CONFIG = {
+  type: "custom:bambulab-card",
   printer: {
     name: "Bambu Lab",
     model: "",
@@ -31,7 +46,36 @@ var DEFAULT_CONFIG = {
     show_controls: true
   }
 };
+function createAMSModule(index, model = "AMS") {
+  const slotCount = AMS_MODELS[model]?.slots || 4;
+  return {
+    id: `ams_${index}`,
+    name: `AMS ${index}`,
+    model,
+    active: "",
+    status: "",
+    humidity: "",
+    humidity_index: "",
+    temperature: "",
+    slots: Array(slotCount).fill("")
+  };
+}
+function normalizeAMSModule(module, index) {
+  const model = AMS_MODELS[module?.model] ? module.model : "AMS";
+  const slotCount = AMS_MODELS[model].slots;
+  const slots = Array.from(
+    { length: slotCount },
+    (_, slotIndex) => module?.slots?.[slotIndex] || ""
+  );
+  return {
+    ...createAMSModule(index, model),
+    ...module,
+    model,
+    slots
+  };
+}
 function normalizeConfig(config = {}) {
+  const modules = Array.isArray(config.ams?.modules) ? config.ams.modules : [];
   return {
     ...DEFAULT_CONFIG,
     ...config,
@@ -41,7 +85,10 @@ function normalizeConfig(config = {}) {
     },
     ams: {
       ...DEFAULT_CONFIG.ams,
-      ...config.ams || {}
+      ...config.ams || {},
+      modules: modules.map(
+        (module, index) => normalizeAMSModule(module, index + 1)
+      )
     },
     display: {
       ...DEFAULT_CONFIG.display,
@@ -172,7 +219,7 @@ var PRINTER_FIELDS = {
   resume: "Reprise",
   stop: "Arr\xEAt"
 };
-var AMS_MODELS = {
+var AMS_MODELS2 = {
   "AMS": 4,
   "AMS 2 Pro": 4,
   "AMS HT": 1,
@@ -241,7 +288,7 @@ var BambuLabCardEditor = class extends HTMLElement {
     if (!module) return;
     module[key] = value;
     if (key === "model") {
-      const count = AMS_MODELS[value] || 4;
+      const count = AMS_MODELS2[value] || 4;
       module.slots = Array.from(
         { length: count },
         (_, slotIndex) => module.slots?.[slotIndex] || ""
@@ -397,7 +444,7 @@ var BambuLabCardEditor = class extends HTMLElement {
               <div class="field">
                 <label>Mod\xE8le</label>
                 <select data-module="${index}" data-key="model">
-                  ${Object.entries(AMS_MODELS).map(([model, count]) => `
+                  ${Object.entries(AMS_MODELS2).map(([model, count]) => `
                     <option value="${model}"
                       ${module.model === model ? "selected" : ""}>
                       ${model} (${count} emplacement${count > 1 ? "s" : ""})
