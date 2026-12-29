@@ -271,7 +271,15 @@ class BambuLabCardEditor extends HTMLElement {
       </div>
     `;
   }
-
+  escapeHTML(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+  
   render() {
     if (!this._config || !this._hass) return;
 
