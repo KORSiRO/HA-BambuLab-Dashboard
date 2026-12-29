@@ -93,6 +93,129 @@ class BambuLabCard extends HTMLElement {
     return `${minutes} min`;
   }
 
+  
+  renderAMS() {
+    const modules = this._config?.ams?.modules || [];
+
+    if (!this._config?.display?.show_ams || modules.length === 0) {
+      return "";
+    }
+
+    const escape = value => this.escapeHTML(value);
+
+    const getSlotData = entityId => {
+      const entity = this.getState(entityId);
+
+      if (!entity) return null;
+
+      const attributes = entity.attributes || {};
+
+      const empty =
+        attributes.empty === true ||
+        String(entity.state).toLowerCase() === "empty";
+
+      return {
+        empty,
+        name: attributes.name || "Filament inconnu",
+        type: attributes.type || "Type inconnu",
+        color: attributes.color || "#00000000",
+        colorName: attributes.color_name || "Couleur inconnue",
+        remaining: attributes.remaining,
+        active: attributes.active === true
+      };
+    };
+
+    return `
+      <div class="ams-section">
+        <div class="ams-header">
+          <span>AMS</span>
+          <span>${modules.length} MODULE(S)</span>
+        </div>
+
+        ${modules.map((module, index) => {
+          const activeEntity = this.getState(module.active);
+          const online = this.getValue(
+            this._config.printer.online,
+            "off"
+          ) === "on";
+
+          const active = online && activeEntity?.state === "on";
+
+          const status = !online
+            ? "HORS LIGNE"
+            : active ? "ACTIF" : "EN VEILLE";
+
+          const statusColor = !online
+            ? "#ff6262"
+            : active ? "#62e6bd" : "#8795a7";
+
+          const humidity = this.getValue(module.humidity);
+          const temperature = this.getValue(module.temperature);
+
+          return `
+            <div class="ams-module">
+              <div class="ams-module-header">
+                <strong>${escape(module.name || `AMS ${index + 1}`)}</strong>
+                <span style="color:${statusColor}">
+                  ● ${status}
+                </span>
+              </div>
+
+              <div class="ams-details">
+                <span>Humidité : ${escape(humidity)}%</span>
+                <span>Température : ${escape(temperature)}°C</span>
+              </div>
+
+              <div class="ams-slots">
+                ${(module.slots || []).map((entityId, slotIndex) => {
+                  const slot = getSlotData(entityId);
+
+                  if (!slot || slot.empty) {
+                    return `
+                      <div class="ams-slot">
+                        <img
+                          src="/local/bambu/bobine_vide.png"
+                          alt="Bobine vide"
+                        />
+                        <div class="ams-slot-info">
+                          <strong>Bobine ${slotIndex + 1}</strong>
+                          <span>Vide</span>
+                        </div>
+                      </div>
+                    `;
+                  }
+
+                  return `
+                    <div class="ams-slot">
+                      <div
+                        class="ams-filament"
+                        style="--filament-color:${escape(slot.color)}"
+                      ></div>
+
+                      <div class="ams-slot-info">
+                        <strong>${escape(slot.name)}</strong>
+                        <span>${escape(slot.type)}</span>
+                        <span>${escape(slot.colorName)}</span>
+                        <span>
+                          ${slot.remaining == null
+                            ? "Quantité inconnue"
+                            : `${escape(slot.remaining)}% restant`}
+                        </span>
+                        ${slot.active
+                          ? `<span class="ams-active">EN UTILISATION</span>`
+                          : ""}
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
   render() {
     if (!this._config || !this._hass) return;
 
@@ -339,6 +462,106 @@ class BambuLabCard extends HTMLElement {
           font-weight: 700;
         }
 
+        
+        .ams-section {
+          margin-top: 16px;
+          padding: 14px;
+          border-radius: 16px;
+          background: rgba(5, 14, 25, .48);
+          border: 1px solid rgba(115, 145, 174, .18);
+        }
+
+        .ams-header,
+        .ams-module-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .ams-header {
+          margin-bottom: 12px;
+          color: #eef5fc;
+          font-size: 13px;
+          font-weight: 800;
+        }
+
+        .ams-module {
+          padding: 12px;
+          margin-top: 10px;
+          border-radius: 12px;
+          background: rgba(255,255,255,.035);
+        }
+
+        .ams-module-header {
+          font-size: 12px;
+        }
+
+        .ams-details {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 14px;
+          margin-top: 10px;
+          color: #91a5b9;
+          font-size: 10px;
+        }
+
+        .ams-slots {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 8px;
+          margin-top: 14px;
+        }
+
+        .ams-slot {
+          min-width: 0;
+          padding: 8px 5px;
+          border-radius: 10px;
+          background: rgba(255,255,255,.045);
+          text-align: center;
+        }
+
+        .ams-slot img {
+          width: 100%;
+          height: 65px;
+          object-fit: contain;
+        }
+
+        .ams-filament {
+          width: 42px;
+          height: 42px;
+          margin: 11px auto 12px;
+          border-radius: 50%;
+          background: var(--filament-color);
+          border: 5px solid #d5dce4;
+          box-shadow: inset 0 0 0 2px rgba(0,0,0,.2);
+        }
+
+        .ams-slot-info {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          overflow-wrap: anywhere;
+          color: #91a5b9;
+          font-size: 9px;
+        }
+
+        .ams-slot-info strong {
+          color: #eef5fc;
+          font-size: 10px;
+        }
+
+        .ams-active {
+          color: #62e6bd;
+          font-weight: 800;
+        }
+
+        @media (max-width: 430px) {
+          .ams-slots {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
         .progress-section {
           margin-top: 16px;
           padding: 13px 14px;
@@ -461,7 +684,9 @@ class BambuLabCard extends HTMLElement {
             </div>
           </div>
         ` : ""}
-
+        
+        ${this.renderAMS()}
+        
         <div class="progress-section">
           <div class="progress-header">
             <div class="section-label">PROGRESSION</div>
