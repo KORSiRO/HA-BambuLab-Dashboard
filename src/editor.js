@@ -49,8 +49,10 @@ class BambuLabCardEditor extends HTMLElement {
   }
 
   setConfig(config) {
-    this._config = normalizeConfig(config);
-    this._config.ams.modules ??= [];
+    if (!this._config) {
+      this._config = normalizeConfig(config);
+      this._config.ams.modules ??= [];
+    }
 
     if (!this.shadowRoot.querySelector("#printerName")) {
       this.render();
@@ -517,7 +519,7 @@ class BambuLabCardEditor extends HTMLElement {
     `;
 
     this.shadowRoot.querySelector("#printerName")
-      .addEventListener("input", event => {
+      .addEventListener("change", event => {
         this._config.printer.name = event.target.value;
         this.fireConfigChanged();
       });
