@@ -864,9 +864,8 @@ var BambuLabCard = class extends HTMLElement {
       const entity = this.getState(entityId);
       if (!entity) return null;
       const attributes = entity.attributes || {};
-      const empty = attributes.empty === true || String(entity.state).toLowerCase() === "empty";
       return {
-        empty,
+        empty: attributes.empty === true || String(entity.state).toLowerCase() === "empty",
         name: attributes.name || "Filament inconnu",
         type: attributes.type || "Type inconnu",
         color: attributes.color || "#00000000",
@@ -883,11 +882,8 @@ var BambuLabCard = class extends HTMLElement {
         </div>
 
         ${modules.map((module, index) => {
+      const online = this.getValue(this._config.printer.online, "off") === "on";
       const activeEntity = this.getState(module.active);
-      const online = this.getValue(
-        this._config.printer.online,
-        "off"
-      ) === "on";
       const active = online && activeEntity?.state === "on";
       const status = !online ? "HORS LIGNE" : active ? "ACTIF" : "EN VEILLE";
       const statusColor = !online ? "#ff6262" : active ? "#62e6bd" : "#8795a7";
@@ -914,6 +910,7 @@ var BambuLabCard = class extends HTMLElement {
           return `
                       <div class="ams-slot">
                         <img
+                          class="ams-spool-empty"
                           src="/local/bambu/bobine_vide.png"
                           alt="Bobine vide"
                         />
@@ -926,10 +923,22 @@ var BambuLabCard = class extends HTMLElement {
         }
         return `
                     <div class="ams-slot">
-                      <div
-                        class="ams-filament"
-                        style="--filament-color:${escape(slot.color)}"
-                      ></div>
+                      <div class="ams-spool">
+                        <img
+                          class="ams-spool-base"
+                          src="/local/bambu/bobine_vide.png"
+                          alt=""
+                        />
+                        <div
+                          class="ams-spool-color"
+                          style="background-color:${escape(slot.color)}"
+                        ></div>
+                        <img
+                          class="ams-spool-reflections"
+                          src="/local/bambu/filament_reflets.png"
+                          alt=""
+                        />
+                      </div>
 
                       <div class="ams-slot-info">
                         <strong>${escape(slot.name)}</strong>
@@ -1230,15 +1239,55 @@ var BambuLabCard = class extends HTMLElement {
           object-fit: contain;
         }
 
-        .ams-filament {
-          width: 42px;
-          height: 42px;
-          margin: 11px auto 12px;
-          border-radius: 50%;
-          background: var(--filament-color);
-          border: 5px solid #d5dce4;
-          box-shadow: inset 0 0 0 2px rgba(0,0,0,.2);
+        
+        .ams-spool {
+          position: relative;
+          width: 100%;
+          max-width: 100px;
+          aspect-ratio: 1 / 1;
+          margin: 0 auto;
         }
+
+        .ams-spool-base,
+        .ams-spool-color,
+        .ams-spool-reflections {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+        }
+
+        .ams-spool-base {
+          z-index: 1;
+        }
+
+        .ams-spool-color {
+          z-index: 2;
+          mask-image: url("/local/bambu/filament_couleur.png");
+          -webkit-mask-image: url("/local/bambu/filament_couleur.png");
+          mask-size: contain;
+          -webkit-mask-size: contain;
+          mask-position: center;
+          -webkit-mask-position: center;
+          mask-repeat: no-repeat;
+          -webkit-mask-repeat: no-repeat;
+        }
+
+        .ams-spool-reflections {
+          z-index: 3;
+          pointer-events: none;
+        }
+
+        .ams-spool-empty {
+          width: 100%;
+          max-width: 100px;
+          aspect-ratio: 1 / 1;
+          object-fit: contain;
+          display: block;
+          margin: 0 auto;
+        }
+
 
         .ams-slot-info {
           display: flex;
