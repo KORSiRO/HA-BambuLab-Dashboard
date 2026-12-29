@@ -172,6 +172,19 @@ var PRINTER_FIELDS = {
   resume: "Reprise",
   stop: "Arr\xEAt"
 };
+var AMS_MODELS = {
+  "AMS": 4,
+  "AMS 2 Pro": 4,
+  "AMS HT": 1,
+  "AMS Lite": 4
+};
+var AMS_FIELDS = {
+  active: "\xC9tat actif",
+  status: "Statut",
+  humidity: "Humidit\xE9",
+  humidity_index: "Indice d'humidit\xE9",
+  temperature: "Temp\xE9rature"
+};
 var BambuLabCardEditor = class extends HTMLElement {
   constructor() {
     super();
@@ -181,6 +194,7 @@ var BambuLabCardEditor = class extends HTMLElement {
   }
   setConfig(config) {
     this._config = normalizeConfig(config);
+    this._config.ams.modules ??= [];
     this.render();
   }
   set hass(hass) {
@@ -206,12 +220,59 @@ var BambuLabCardEditor = class extends HTMLElement {
     };
     this.fireConfigChanged();
   }
-  render() {
-    if (!this._config || !this._hass) {
-      return;
+  addModule() {
+    const number = this._config.ams.modules.length + 1;
+    this._config.ams.modules.push({
+      id: `ams_${Date.now()}`,
+      name: `AMS ${number}`,
+      model: "AMS",
+      active: "",
+      status: "",
+      humidity: "",
+      humidity_index: "",
+      temperature: "",
+      slots: ["", "", "", ""]
+    });
+    this.fireConfigChanged();
+    this.render();
+  }
+  updateModule(index, key, value) {
+    const module = this._config.ams.modules[index];
+    if (!module) return;
+    module[key] = value;
+    if (key === "model") {
+      const count = AMS_MODELS[value] || 4;
+      module.slots = Array.from(
+        { length: count },
+        (_, slotIndex) => module.slots?.[slotIndex] || ""
+      );
     }
+    this.fireConfigChanged();
+    this.render();
+  }
+  removeModule(index) {
+    this._config.ams.modules.splice(index, 1);
+    this.fireConfigChanged();
+    this.render();
+  }
+  entityOptions(current = "") {
     const entities = getAvailableEntities(this._hass);
+    return `
+      <option value="">Non configur\xE9</option>
+      ${entities.map((entity) => `
+        <option
+          value="${entity.entity_id}"
+          ${current === entity.entity_id ? "selected" : ""}
+        >
+          ${entity.name} (${entity.entity_id})
+        </option>
+      `).join("")}
+    `;
+  }
+  render() {
+    if (!this._config || !this._hass) return;
     const detected = detectBambuEntities(this._hass);
+    const entities = getAvailableEntities(this._hass);
     const models = [
       "A1",
       "A1 Mini",
@@ -223,29 +284,6 @@ var BambuLabCardEditor = class extends HTMLElement {
       "H2D",
       "H2S"
     ];
-    const entityOptions = (field) => {
-      const candidates = detected.printer[field] || [];
-      const current = this._config.printer[field];
-      const ordered = [
-        ...candidates,
-        ...entities.filter(
-          (entity) => !candidates.some(
-            (candidate) => candidate.entity_id === entity.entity_id
-          )
-        )
-      ];
-      return `
-        <option value="">Non configur\xE9</option>
-        ${ordered.map((entity) => `
-          <option
-            value="${entity.entity_id}"
-            ${current === entity.entity_id ? "selected" : ""}
-          >
-            ${entity.name} (${entity.entity_id})
-          </option>
-        `).join("")}
-      `;
-    };
     this.shadowRoot.innerHTML = `
       <style>
         .section {
@@ -272,14 +310,30 @@ var BambuLabCardEditor = class extends HTMLElement {
           color: var(--primary-text-color);
         }
 
+        button {
+          padding: 9px 14px;
+          border: 0;
+          border-radius: 6px;
+          cursor: pointer;
+          background: var(--primary-color);
+          color: white;
+        }
+
+        .module {
+          padding: 14px;
+          margin: 14px 0;
+          border: 1px solid var(--divider-color);
+          border-radius: 10px;
+        }
+
         .description {
           color: var(--secondary-text-color);
           font-size: 12px;
-          margin-top: 5px;
         }
 
-        h3 {
-          margin-bottom: 14px;
+        .remove {
+          background: var(--error-color, #d9534f);
+          margin-top: 10px;
         }
       </style>
 
@@ -288,15 +342,19 @@ var BambuLabCardEditor = class extends HTMLElement {
 
         <div class="field">
           <label>Nom de l'imprimante</label>
-          <input id="printerName" />
+          <input id="printerName"
+            value="${this._config.printer.name || ""}" />
         </div>
 
         <div class="field">
           <label>Mod\xE8le</label>
           <select id="printerModel">
             <option value="">S\xE9lectionner un mod\xE8le</option>
-            ${models.map((model2) => `
-              <option value="${model2}">${model2}</option>
+            ${models.map((model) => `
+              <option value="${model}"
+                ${this._config.printer.model === model ? "selected" : ""}>
+                ${model}
+              </option>
             `).join("")}
           </select>
         </div>
@@ -309,51 +367,108 @@ var BambuLabCardEditor = class extends HTMLElement {
           <div class="field">
             <label>${label}</label>
             <select data-printer-field="${key}">
-              ${entityOptions(key)}
+              ${this.entityOptions(this._config.printer[key])}
             </select>
           </div>
         `).join("")}
-
-        <p class="description">
-          Les entit\xE9s d\xE9tect\xE9es sont propos\xE9es en premier.
-          Tu peux \xE9galement choisir manuellement une autre entit\xE9.
-        </p>
       </div>
 
       <div class="section">
-        <h3>D\xE9tection AMS</h3>
-
-        <p>
-          ${Object.keys(detected.ams.modules).length}
-          module(s) AMS potentiel(s) d\xE9tect\xE9(s).
-        </p>
+        <h3>Modules AMS</h3>
 
         <p class="description">
-          ${entities.filter(
-      (entity) => entity.entity_id.includes("ams")
-    ).length}
-          entit\xE9(s) contenant \xAB AMS \xBB trouv\xE9e(s).
+          ${Object.keys(detected.ams.modules).length}
+          module(s) potentiel(s) d\xE9tect\xE9(s).
+          Configure les modules manuellement ci-dessous.
         </p>
+
+        <div id="modules">
+          ${this._config.ams.modules.map((module, index) => `
+            <div class="module">
+              <h4>${module.name}</h4>
+
+              <div class="field">
+                <label>Nom du module</label>
+                <input data-module="${index}"
+                  data-key="name"
+                  value="${module.name || ""}" />
+              </div>
+
+              <div class="field">
+                <label>Mod\xE8le</label>
+                <select data-module="${index}" data-key="model">
+                  ${Object.entries(AMS_MODELS).map(([model, count]) => `
+                    <option value="${model}"
+                      ${module.model === model ? "selected" : ""}>
+                      ${model} (${count} emplacement${count > 1 ? "s" : ""})
+                    </option>
+                  `).join("")}
+                </select>
+              </div>
+
+              ${Object.entries(AMS_FIELDS).map(([key, label]) => `
+                <div class="field">
+                  <label>${label}</label>
+                  <select data-module="${index}" data-key="${key}">
+                    ${this.entityOptions(module[key])}
+                  </select>
+                </div>
+              `).join("")}
+
+              <h4>Bobines</h4>
+
+              ${(module.slots || []).map((slot, slotIndex) => `
+                <div class="field">
+                  <label>Emplacement ${slotIndex + 1}</label>
+                  <select data-module="${index}"
+                    data-slot="${slotIndex}">
+                    ${this.entityOptions(slot)}
+                  </select>
+                </div>
+              `).join("")}
+
+              <button class="remove" data-remove="${index}">
+                Supprimer ce module
+              </button>
+            </div>
+          `).join("")}
+        </div>
+
+        <button id="addModule">+ Ajouter un AMS</button>
       </div>
     `;
-    const name = this.shadowRoot.querySelector("#printerName");
-    const model = this.shadowRoot.querySelector("#printerModel");
-    name.value = this._config.printer.name || "";
-    model.value = this._config.printer.model || "";
-    name.addEventListener("change", (event) => {
+    this.shadowRoot.querySelector("#printerName").addEventListener("change", (event) => {
       this.updateConfig("printer", "name", event.target.value);
     });
-    model.addEventListener("change", (event) => {
+    this.shadowRoot.querySelector("#printerModel").addEventListener("change", (event) => {
       this.updateConfig("printer", "model", event.target.value);
     });
     this.shadowRoot.querySelectorAll("[data-printer-field]").forEach((select) => {
       select.addEventListener("change", (event) => {
-        const field = event.target.dataset.printerField;
         this.updateConfig(
           "printer",
-          field,
+          event.target.dataset.printerField,
           event.target.value
         );
+      });
+    });
+    this.shadowRoot.querySelectorAll("[data-module]").forEach((input) => {
+      input.addEventListener("change", (event) => {
+        const index = Number(event.target.dataset.module);
+        const key = event.target.dataset.key;
+        const slot = event.target.dataset.slot;
+        if (slot !== void 0) {
+          this._config.ams.modules[index].slots[Number(slot)] = event.target.value;
+          this.fireConfigChanged();
+        } else {
+          this.updateModule(index, key, event.target.value);
+        }
+      });
+    });
+    this.shadowRoot.querySelector("#addModule").addEventListener("click", () => this.addModule());
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        this.removeModule(Number(event.target.dataset.remove));
       });
     });
   }
