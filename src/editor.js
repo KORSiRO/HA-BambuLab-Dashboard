@@ -129,13 +129,19 @@ class BambuLabCardEditor extends HTMLElement {
       module.slots = Array.from(
         { length: 4 },
         (_, index) =>
-          detectedModule.slots[index + 1]?.entity_id || ""
+          detectedModule.slots[index]?.entity_id || ""
       );
 
       for (const [key, entity] of Object.entries(
-        detectedModule.entities
+        detectedModule
       )) {
-        module[key] = entity.entity_id;
+        if (key === "slots" || key === "id" || key === "name") {
+          continue;
+        }
+
+        if (entity && typeof entity === "object" && entity.entity_id) {
+          module[key] = entity.entity_id;
+        }
       }
 
       this._config.ams.modules.push(module);
@@ -192,10 +198,54 @@ class BambuLabCardEditor extends HTMLElement {
     `;
   }
 
+  renderSlotPreview(slot) {
+    if (!slot) {
+      return `
+        <div class="slot-preview">
+          <strong>Emplacement non détecté</strong>
+        </div>
+      `;
+    }
+
+    const color = slot.color || "#00000000";
+
+    return `
+      <div class="slot-preview">
+        <div class="slot-color"
+          style="background-color:${color}">
+        </div>
+
+        <div class="slot-details">
+          <strong>
+            ${slot.empty ? "Bobine vide" : slot.name || "Filament inconnu"}
+          </strong>
+
+          <span>
+            ${slot.empty ? "Aucun filament" : slot.type || "Type inconnu"}
+          </span>
+
+          <span>
+            ${slot.color_name || "Couleur inconnue"}
+          </span>
+
+          <span>
+            ${slot.remaining === null ? "Quantité inconnue" : `${slot.remaining}% restant`}
+          </span>
+
+          ${slot.active ? `
+            <span class="active">Bobine active</span>
+          ` : ""}
+        </div>
+      </div>
+    `;
+  }
+
   render() {
     if (!this._config || !this._hass) return;
 
     const detected = detectBambuEntities(this._hass);
+
+    const detectedModules = detected.ams.modules || [];
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -248,6 +298,36 @@ class BambuLabCardEditor extends HTMLElement {
         .remove {
           background: var(--error-color, #d9534f);
           margin-top: 10px;
+        }
+
+        .slot-preview {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 10px;
+          margin: 8px 0;
+          border-radius: 8px;
+          background: var(--secondary-background-color);
+        }
+
+        .slot-color {
+          width: 32px;
+          height: 32px;
+          flex-shrink: 0;
+          border-radius: 50%;
+          border: 1px solid var(--divider-color);
+        }
+
+        .slot-details {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          font-size: 12px;
+        }
+
+        .active {
+          color: var(--success-color, #62e6bd);
+          font-weight: bold;
         }
       </style>
 
@@ -309,80 +389,97 @@ class BambuLabCardEditor extends HTMLElement {
         <h3>Modules AMS</h3>
 
         <p class="description">
-          ${(detected.ams.modules || []).length}
-          module(s) potentiel(s) détecté(s).
-          Configure les modules ci-dessous.
+          ${detectedModules.length}
+          module(s) détecté(s) automatiquement.
         </p>
 
         <div id="modules">
-          ${this._config.ams.modules.map((module, index) => `
-            <div class="module">
-              <h4>${module.name}</h4>
+          ${this._config.ams.modules.map((module, index) => {
+            const detectedModule = detectedModules.find(
+              item => item.id === module.id
+            );
 
-              <div class="field">
-                <label>Nom du module</label>
+            return `
+              <div class="module">
+                <h4>${module.name}</h4>
 
-                <input
-                  data-module="${index}"
-                  data-key="name"
-                  value="${module.name || ""}"
-                />
-              </div>
+                <div class="field">
+                  <label>Nom du module</label>
 
-              <div class="field">
-                <label>Modèle</label>
+                  <input
+                    data-module="${index}"
+                    data-key="name"
+                    value="${module.name || ""}"
+                  />
+                </div>
 
-                <select
-                  data-module="${index}"
-                  data-key="model"
-                >
-                  ${Object.entries(AMS_MODELS).map(([model, details]) => `
-                    <option
-                      value="${model}"
-                      ${module.model === model ? "selected" : ""}
+                <div class="field">
+                  <label>Modèle</label>
+
+                  <select
+                    data-module="${index}"
+                    data-key="model"
+                  >
+                    ${Object.entries(AMS_MODELS).map(([model, details]) => `
+                      <option
+                        value="${model}"
+                        ${module.model === model ? "selected" : ""}
+                      >
+                        ${model} (${details.slots} emplacement${details.slots > 1 ? "s" : ""})
+                      </option>
+                    `).join("")}
+                  </select>
+                </div>
+
+                <h4>Entités AMS</h4>
+
+                ${Object.entries(AMS_FIELDS).map(([key, label]) => `
+                  <div class="field">
+                    <label>${label}</label>
+
+                    <select
+                      data-module="${index}"
+                      data-key="${key}"
                     >
-                      ${model} (${details.slots} emplacement${details.slots > 1 ? "s" : ""})
-                    </option>
-                  `).join("")}
-                </select>
+                      ${this.entityOptions(module[key])}
+                    </select>
+                  </div>
+                `).join("")}
+
+                <h4>Aperçu des bobines détectées</h4>
+
+                ${
+                  detectedModule?.slots?.length
+                    ? detectedModule.slots.map(slot =>
+                        this.renderSlotPreview(slot)
+                      ).join("")
+                    : `<p class="description">Aucune bobine détectée.</p>`
+                }
+
+                <h4>Configuration des emplacements</h4>
+
+                ${(module.slots || []).map((slot, slotIndex) => `
+                  <div class="field">
+                    <label>Emplacement ${slotIndex + 1}</label>
+
+                    <select
+                      data-module="${index}"
+                      data-slot="${slotIndex}"
+                    >
+                      ${this.entityOptions(slot)}
+                    </select>
+                  </div>
+                `).join("")}
+
+                <button
+                  class="remove"
+                  data-remove="${index}"
+                >
+                  Supprimer ce module
+                </button>
               </div>
-
-              ${Object.entries(AMS_FIELDS).map(([key, label]) => `
-                <div class="field">
-                  <label>${label}</label>
-
-                  <select
-                    data-module="${index}"
-                    data-key="${key}"
-                  >
-                    ${this.entityOptions(module[key])}
-                  </select>
-                </div>
-              `).join("")}
-
-              <h4>Bobines</h4>
-
-              ${(module.slots || []).map((slot, slotIndex) => `
-                <div class="field">
-                  <label>Emplacement ${slotIndex + 1}</label>
-
-                  <select
-                    data-module="${index}"
-                    data-slot="${slotIndex}"
-                  >
-                    ${this.entityOptions(slot)}
-                  </select>
-                </div>
-              `).join("")}
-
-              <button
-                class="remove"
-                data-remove="${index}"
-              >
-                Supprimer ce module
-              </button>
-            </div>
-          `).join("")}
+            `;
+          }).join("")}
         </div>
 
         <button id="detectModules">
