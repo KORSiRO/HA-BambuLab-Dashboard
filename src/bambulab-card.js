@@ -3,6 +3,8 @@ import {
   getEntity
 } from "./config.js";
 
+import "./editor.js";
+
 class BambuLabCard extends HTMLElement {
   constructor() {
     super();
@@ -39,6 +41,10 @@ class BambuLabCard extends HTMLElement {
     return 5;
   }
 
+  static getConfigElement() {
+  return document.createElement("bambulab-card-editor");
+  }
+  
   static getStubConfig() {
     return {
       type: "custom:bambulab-card",
