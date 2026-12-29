@@ -12,9 +12,7 @@ export function getAvailableEntities(hass) {
       state: entity.state,
       attributes: entity.attributes || {}
     }))
-    .sort((a, b) =>
-      a.name.localeCompare(b.name, "fr")
-    );
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
 export function findEntities(hass, domain) {
@@ -125,7 +123,7 @@ export function getFilamentData(entity) {
 
     active: attributes.active === true,
 
-    slot: attributes.slot ?? null,
+    slot: attributes.slot ?? getAMSSlotNumber(entity.entity_id),
 
     name: attributes.name || "",
     type: attributes.type || "",
@@ -152,44 +150,69 @@ export function getAMSModuleData(hass, moduleNumber) {
     return null;
   }
 
-  const prefix = `sensor.ams_${moduleNumber}_`;
-
   const entities = getAvailableEntities(hass);
 
+  const prefix = `ams_${moduleNumber}_`;
+
+  // Recherche dans tous les domaines pour ne pas manquer
+  // le binary_sensor d'activation du module.
   const moduleEntities = entities.filter(entity =>
-    entity.entity_id.startsWith(prefix)
+    normalizeText(entity.entity_id.split(".").slice(1).join("." ))
+      .startsWith(prefix)
   );
 
-  const findEntity = suffix =>
+  const findEntity = (suffix, domains = ["sensor"]) =>
     moduleEntities.find(entity =>
-      entity.entity_id === `${prefix}${suffix}`
+      domains.includes(entity.domain) &&
+      entity.entity_id === `${entity.domain}.${prefix}${suffix}`
     );
 
-  const activeEntity = findEntity("actif");
+  const activeEntity = findEntity(
+    "actif",
+    ["binary_sensor", "sensor"]
+  );
+
   const statusEntity = findEntity("statut");
   const humidityEntity = findEntity("humidite");
   const humidityIndexEntity = findEntity("indice_d_humidite");
   const temperatureEntity = findEntity("temperature");
 
-  const slots = moduleEntities
-    .map(entity => getAMSSlotNumber(entity.entity_id) !== null
-      ? getFilamentData(entity)
-      : null
+  const slotEntities = moduleEntities
+    .map(entity => ({
+      entity,
+      slotNumber: getAMSSlotNumber(entity.entity_id)
+    }))
+    .filter(item =>
+      item.entity.domain === "sensor" &&
+      item.slotNumber !== null
     )
-    .filter(Boolean)
-    .sort((a, b) => a.slot - b.slot);
+    .sort((a, b) => a.slotNumber - b.slotNumber);
+
+  const slots = slotEntities.map(item =>
+    getFilamentData(item.entity)
+  );
 
   return {
     id: `ams_${moduleNumber}`,
     name: `AMS ${moduleNumber}`,
 
+    // Identifiants des entités : utilisés par l'éditeur.
+    entities: {
+      active: activeEntity?.entity_id || "",
+      status: statusEntity?.entity_id || "",
+      humidity: humidityEntity?.entity_id || "",
+      humidity_index: humidityIndexEntity?.entity_id || "",
+      temperature: temperatureEntity?.entity_id || ""
+    },
+
+    // Valeurs actuelles : utilisées pour l'aperçu.
     active: activeEntity?.state === "on",
     status: statusEntity?.state ?? null,
-
     humidity: humidityEntity?.state ?? null,
     humidity_index: humidityIndexEntity?.state ?? null,
     temperature: temperatureEntity?.state ?? null,
 
+    slot_count: slots.length,
     slots
   };
 }
@@ -200,14 +223,10 @@ export function detectAMSModules(hass) {
   const moduleNumbers = new Set();
 
   for (const entity of entities) {
-    if (entity.domain !== "sensor") continue;
+    const moduleNumber = getAMSModuleNumber(entity.entity_id);
 
-    const match = entity.entity_id.match(
-      /^sensor\.ams_(\d+)_/
-    );
-
-    if (match) {
-      moduleNumbers.add(Number(match[1]));
+    if (moduleNumber !== null) {
+      moduleNumbers.add(moduleNumber);
     }
   }
 
