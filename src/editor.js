@@ -530,6 +530,11 @@ class BambuLabCardEditor extends HTMLElement {
 
     printerNameInput.addEventListener("input", event => {
       this._printerNameDraft = event.target.value;
+
+      console.log(
+        "[BambuLab Editor] INPUT :",
+        event.target.value
+      );
     });
 
     printerNameInput.addEventListener("change", event => {
