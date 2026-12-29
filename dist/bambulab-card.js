@@ -321,6 +321,10 @@ var BambuLabCardEditor = class extends HTMLElement {
     this._config = null;
     this._hass = null;
     this._printerNameDraft = null;
+    console.log("[BambuLab Editor] CONSTRUCTOR");
+  }
+  disconnectedCallback() {
+    console.log("[BambuLab Editor] DISCONNECTED");
   }
   setConfig(config) {
     if (!this._config) {
