@@ -1,3 +1,4 @@
+
 export function getAvailableEntities(hass) {
   if (!hass?.states) {
     return [];
@@ -58,10 +59,10 @@ const PRINTER_ENTITY_TYPES = {
 
 const AMS_ENTITY_TYPES = {
   active: ["ams_active", "ams_actif"],
+  status: ["ams_status", "ams_statut"],
   humidity: ["humidity", "humidite"],
   humidity_index: ["humidity_index", "indice_d_humidite"],
-  temperature: ["ams_temperature", "ams_temperature"],
-  status: ["ams_status", "ams_statut"]
+  temperature: ["ams_temperature"]
 };
 
 function normalizeText(value) {
@@ -84,6 +85,83 @@ function findCandidates(entities, keywords) {
   });
 }
 
+function getAMSModuleNumber(entityId) {
+  const normalized = normalizeText(entityId);
+
+  const match = normalized.match(
+    /(?:^|_)ams_?(\d+)(?:_|$)/
+  );
+
+  return match ? Number(match[1]) : null;
+}
+
+function getAMSSlotNumber(entityId) {
+  const normalized = normalizeText(entityId);
+
+  const match = normalized.match(
+    /(?:emplacement|slot)[_-]?(\d+)/
+  );
+
+  return match ? Number(match[1]) : null;
+}
+
+export function detectAMSModules(hass) {
+  const entities = getAvailableEntities(hass);
+
+  const amsEntities = entities.filter(entity =>
+    normalizeText(
+      `${entity.entity_id} ${entity.name}`
+    ).includes("ams")
+  );
+
+  const modules = {};
+
+  for (const entity of amsEntities) {
+    const moduleNumber = getAMSModuleNumber(
+      entity.entity_id
+    );
+
+    if (moduleNumber === null) {
+      continue;
+    }
+
+    const moduleId = `ams_${moduleNumber}`;
+
+    if (!modules[moduleId]) {
+      modules[moduleId] = {
+        id: moduleId,
+        name: `AMS ${moduleNumber}`,
+        entities: {},
+        slots: {}
+      };
+    }
+
+    const normalized = normalizeText(entity.entity_id);
+
+    for (const [type, keywords] of Object.entries(
+      AMS_ENTITY_TYPES
+    )) {
+      if (
+        keywords.some(keyword =>
+          normalized.includes(normalizeText(keyword))
+        )
+      ) {
+        modules[moduleId].entities[type] = entity;
+      }
+    }
+
+    const slotNumber = getAMSSlotNumber(entity.entity_id);
+
+    if (slotNumber !== null) {
+      modules[moduleId].slots[slotNumber] = entity;
+    }
+  }
+
+  return Object.values(modules).sort(
+    (a, b) => a.name.localeCompare(b.name, "fr")
+  );
+}
+
 export function detectBambuEntities(hass) {
   const entities = getAvailableEntities(hass);
 
@@ -98,6 +176,8 @@ export function detectBambuEntities(hass) {
     );
   }
 
+  const amsModules = detectAMSModules(hass);
+
   const amsEntities = {};
 
   for (const [type, keywords] of Object.entries(
@@ -107,27 +187,6 @@ export function detectBambuEntities(hass) {
       entities,
       keywords
     );
-  }
-
-  const amsSlots = entities.filter(entity =>
-    /ams.*(emplacement|slot|filament)|(?:emplacement|slot).*ams/i
-      .test(normalizeText(entity.entity_id))
-  );
-
-  const amsModules = {};
-
-  for (const entity of amsSlots) {
-    const match = entity.entity_id.match(
-      /ams[_-]?(\d+)/i
-    );
-
-    const moduleId = match ? match[1] : "unknown";
-
-    if (!amsModules[moduleId]) {
-      amsModules[moduleId] = [];
-    }
-
-    amsModules[moduleId].push(entity);
   }
 
   return {
