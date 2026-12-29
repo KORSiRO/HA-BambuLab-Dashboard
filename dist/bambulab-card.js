@@ -350,9 +350,11 @@ var BambuLabCardEditor = class extends HTMLElement {
     this.fireConfigChanged();
   }
   addModule() {
-    const usedNumbers = this._config.ams.modules.map((module) => Number(
-      String(module.id || "").replace("ams_", "")
-    )).filter((number2) => Number.isInteger(number2) && number2 > 0);
+    const usedNumbers = this._config.ams.modules.map(
+      (module) => Number(String(module.id || "").replace("ams_", ""))
+    ).filter(
+      (number2) => Number.isInteger(number2) && number2 > 0
+    );
     let number = 1;
     while (usedNumbers.includes(number)) {
       number++;
@@ -364,41 +366,47 @@ var BambuLabCardEditor = class extends HTMLElement {
     this.render();
   }
   detectModules() {
-    if (!this._hass) return;
+    if (!this._hass) return 0;
     const detected = detectBambuEntities(this._hass);
     const detectedModules = detected.ams.modules || [];
-    let added = 0;
+    let updated = 0;
     for (const detectedModule of detectedModules) {
-      const alreadyExists = this._config.ams.modules.some(
-        (module2) => module2.id === detectedModule.id
+      let module = this._config.ams.modules.find(
+        (item) => item.id === detectedModule.id
       );
-      if (alreadyExists) continue;
       const number = Number(
         detectedModule.id.replace("ams_", "")
       );
-      const module = createAMSModule(number, "AMS");
-      module.id = detectedModule.id;
-      module.name = detectedModule.name;
-      module.slots = Array.from(
-        { length: 4 },
-        (_, index) => detectedModule.slots[index]?.entity_id || ""
-      );
-      for (const [key, entity] of Object.entries(
-        detectedModule
-      )) {
-        if (key === "slots" || key === "id" || key === "name") {
-          continue;
-        }
-        if (entity && typeof entity === "object" && entity.entity_id) {
-          module[key] = entity.entity_id;
+      if (!module) {
+        module = createAMSModule(
+          number,
+          "AMS",
+          detectedModule.slot_count
+        );
+        module.id = detectedModule.id;
+        module.name = detectedModule.name;
+        this._config.ams.modules.push(module);
+      }
+      const detectedEntities = detectedModule.entities || {};
+      for (const key of Object.keys(AMS_FIELDS)) {
+        if (!module[key] && detectedEntities[key]) {
+          module[key] = detectedEntities[key];
         }
       }
-      this._config.ams.modules.push(module);
-      added++;
+      const detectedSlots = detectedModule.slots || [];
+      const slotCount = Math.max(
+        module.slots?.length || 0,
+        detectedSlots.length
+      );
+      module.slots = Array.from(
+        { length: slotCount },
+        (_, index) => module.slots?.[index] || detectedSlots[index]?.entity_id || ""
+      );
+      updated++;
     }
     this.fireConfigChanged();
     this.render();
-    return added;
+    return updated;
   }
   updateModule(index, key, value) {
     const module = this._config.ams.modules[index];
@@ -445,9 +453,10 @@ var BambuLabCardEditor = class extends HTMLElement {
     const color = slot.color || "#00000000";
     return `
       <div class="slot-preview">
-        <div class="slot-color"
-          style="background-color:${color}">
-        </div>
+        <div
+          class="slot-color"
+          style="background-color:${color}"
+        ></div>
 
         <div class="slot-details">
           <strong>
