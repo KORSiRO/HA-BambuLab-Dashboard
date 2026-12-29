@@ -324,7 +324,9 @@ var BambuLabCardEditor = class extends HTMLElement {
   setConfig(config) {
     this._config = normalizeConfig(config);
     this._config.ams.modules ??= [];
-    this.render();
+    if (!this.shadowRoot.querySelector("#printerName")) {
+      this.render();
+    }
   }
   set hass(hass) {
     this._hass = hass;
