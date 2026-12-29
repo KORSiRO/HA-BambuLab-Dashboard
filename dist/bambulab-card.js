@@ -219,12 +219,6 @@ var PRINTER_FIELDS = {
   resume: "Reprise",
   stop: "Arr\xEAt"
 };
-var AMS_MODELS2 = {
-  "AMS": 4,
-  "AMS 2 Pro": 4,
-  "AMS HT": 1,
-  "AMS Lite": 4
-};
 var AMS_FIELDS = {
   active: "\xC9tat actif",
   status: "Statut",
@@ -269,17 +263,9 @@ var BambuLabCardEditor = class extends HTMLElement {
   }
   addModule() {
     const number = this._config.ams.modules.length + 1;
-    this._config.ams.modules.push({
-      id: `ams_${Date.now()}`,
-      name: `AMS ${number}`,
-      model: "AMS",
-      active: "",
-      status: "",
-      humidity: "",
-      humidity_index: "",
-      temperature: "",
-      slots: ["", "", "", ""]
-    });
+    this._config.ams.modules.push(
+      createAMSModule(number, "AMS")
+    );
     this.fireConfigChanged();
     this.render();
   }
@@ -288,7 +274,7 @@ var BambuLabCardEditor = class extends HTMLElement {
     if (!module) return;
     module[key] = value;
     if (key === "model") {
-      const count = AMS_MODELS2[value] || 4;
+      const count = AMS_MODELS[value]?.slots || 4;
       module.slots = Array.from(
         { length: count },
         (_, slotIndex) => module.slots?.[slotIndex] || ""
@@ -444,7 +430,7 @@ var BambuLabCardEditor = class extends HTMLElement {
               <div class="field">
                 <label>Mod\xE8le</label>
                 <select data-module="${index}" data-key="model">
-                  ${Object.entries(AMS_MODELS2).map(([model, count]) => `
+                  ${Object.entries(AMS_MODELS).map(([model, count]) => `
                     <option value="${model}"
                       ${module.model === model ? "selected" : ""}>
                       ${model} (${count} emplacement${count > 1 ? "s" : ""})
