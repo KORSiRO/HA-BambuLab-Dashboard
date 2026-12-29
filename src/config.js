@@ -1,17 +1,9 @@
 
 export const AMS_MODELS = {
-  "AMS": {
-    slots: 4
-  },
-  "AMS 2 Pro": {
-    slots: 4
-  },
-  "AMS HT": {
-    slots: 1
-  },
-  "AMS Lite": {
-    slots: 4
-  }
+  "AMS": { slots: 4 },
+  "AMS 2 Pro": { slots: 4 },
+  "AMS HT": { slots: 1 },
+  "AMS Lite": { slots: 4 }
 };
 
 export const DEFAULT_CONFIG = {
@@ -51,8 +43,18 @@ export const DEFAULT_CONFIG = {
   }
 };
 
-export function createAMSModule(index, model = "AMS") {
-  const slotCount = AMS_MODELS[model]?.slots || 4;
+export function getAMSModuleSlotCount(model, detectedCount = 0) {
+  const modelSlotCount = AMS_MODELS[model]?.slots;
+
+  if (Number.isInteger(detectedCount) && detectedCount > 0) {
+    return detectedCount;
+  }
+
+  return modelSlotCount || 4;
+}
+
+export function createAMSModule(index, model = "AMS", detectedCount = 0) {
+  const slotCount = getAMSModuleSlotCount(model, detectedCount);
 
   return {
     id: `ams_${index}`,
@@ -72,18 +74,23 @@ export function normalizeAMSModule(module, index) {
     ? module.model
     : "AMS";
 
-  const slotCount = AMS_MODELS[model].slots;
+  const existingSlots = Array.isArray(module?.slots)
+    ? module.slots
+    : [];
 
-  const slots = Array.from(
-    { length: slotCount },
-    (_, slotIndex) => module?.slots?.[slotIndex] || ""
+  const slotCount = getAMSModuleSlotCount(
+    model,
+    existingSlots.length
   );
 
   return {
-    ...createAMSModule(index, model),
+    ...createAMSModule(index, model, slotCount),
     ...module,
     model,
-    slots
+    slots: Array.from(
+      { length: slotCount },
+      (_, slotIndex) => existingSlots[slotIndex] || ""
+    )
   };
 }
 
@@ -117,9 +124,7 @@ export function normalizeConfig(config = {}) {
 }
 
 export function getEntity(hass, entityId) {
-  if (!hass || !entityId) {
-    return undefined;
-  }
+  if (!hass || !entityId) return undefined;
 
   return hass.states[entityId];
 }
