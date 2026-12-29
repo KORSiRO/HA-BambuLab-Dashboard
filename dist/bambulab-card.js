@@ -114,9 +114,7 @@ function getAvailableEntities(hass) {
     domain: entityId.split(".")[0],
     state: entity.state,
     attributes: entity.attributes || {}
-  })).sort(
-    (a, b) => a.name.localeCompare(b.name, "fr")
-  );
+  })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 var PRINTER_ENTITY_TYPES = {
   progress: ["progress", "progression"],
@@ -157,6 +155,13 @@ function findCandidates(entities, keywords) {
     );
   });
 }
+function getAMSModuleNumber(entityId) {
+  const normalized = normalizeText(entityId);
+  const match = normalized.match(
+    /(?:^|_)ams_?(\d+)(?:_|$)/
+  );
+  return match ? Number(match[1]) : null;
+}
 function getAMSSlotNumber(entityId) {
   const normalized = normalizeText(entityId);
   const match = normalized.match(
@@ -175,7 +180,7 @@ function getFilamentData(entity) {
     state: entity.state,
     empty,
     active: attributes.active === true,
-    slot: attributes.slot ?? null,
+    slot: attributes.slot ?? getAMSSlotNumber(entity.entity_id),
     name: attributes.name || "",
     type: attributes.type || "",
     color: attributes.color || "#00000000",
@@ -195,30 +200,49 @@ function getAMSModuleData(hass, moduleNumber) {
   if (!hass?.states || !moduleNumber) {
     return null;
   }
-  const prefix = `sensor.ams_${moduleNumber}_`;
   const entities = getAvailableEntities(hass);
+  const prefix = `ams_${moduleNumber}_`;
   const moduleEntities = entities.filter(
-    (entity) => entity.entity_id.startsWith(prefix)
+    (entity) => normalizeText(entity.entity_id.split(".").slice(1).join(".")).startsWith(prefix)
   );
-  const findEntity = (suffix) => moduleEntities.find(
-    (entity) => entity.entity_id === `${prefix}${suffix}`
+  const findEntity = (suffix, domains = ["sensor"]) => moduleEntities.find(
+    (entity) => domains.includes(entity.domain) && entity.entity_id === `${entity.domain}.${prefix}${suffix}`
   );
-  const activeEntity = findEntity("actif");
+  const activeEntity = findEntity(
+    "actif",
+    ["binary_sensor", "sensor"]
+  );
   const statusEntity = findEntity("statut");
   const humidityEntity = findEntity("humidite");
   const humidityIndexEntity = findEntity("indice_d_humidite");
   const temperatureEntity = findEntity("temperature");
-  const slots = moduleEntities.map(
-    (entity) => getAMSSlotNumber(entity.entity_id) !== null ? getFilamentData(entity) : null
-  ).filter(Boolean).sort((a, b) => a.slot - b.slot);
+  const slotEntities = moduleEntities.map((entity) => ({
+    entity,
+    slotNumber: getAMSSlotNumber(entity.entity_id)
+  })).filter(
+    (item) => item.entity.domain === "sensor" && item.slotNumber !== null
+  ).sort((a, b) => a.slotNumber - b.slotNumber);
+  const slots = slotEntities.map(
+    (item) => getFilamentData(item.entity)
+  );
   return {
     id: `ams_${moduleNumber}`,
     name: `AMS ${moduleNumber}`,
+    // Identifiants des entités : utilisés par l'éditeur.
+    entities: {
+      active: activeEntity?.entity_id || "",
+      status: statusEntity?.entity_id || "",
+      humidity: humidityEntity?.entity_id || "",
+      humidity_index: humidityIndexEntity?.entity_id || "",
+      temperature: temperatureEntity?.entity_id || ""
+    },
+    // Valeurs actuelles : utilisées pour l'aperçu.
     active: activeEntity?.state === "on",
     status: statusEntity?.state ?? null,
     humidity: humidityEntity?.state ?? null,
     humidity_index: humidityIndexEntity?.state ?? null,
     temperature: temperatureEntity?.state ?? null,
+    slot_count: slots.length,
     slots
   };
 }
@@ -226,12 +250,9 @@ function detectAMSModules(hass) {
   const entities = getAvailableEntities(hass);
   const moduleNumbers = /* @__PURE__ */ new Set();
   for (const entity of entities) {
-    if (entity.domain !== "sensor") continue;
-    const match = entity.entity_id.match(
-      /^sensor\.ams_(\d+)_/
-    );
-    if (match) {
-      moduleNumbers.add(Number(match[1]));
+    const moduleNumber = getAMSModuleNumber(entity.entity_id);
+    if (moduleNumber !== null) {
+      moduleNumbers.add(moduleNumber);
     }
   }
   return Array.from(moduleNumbers).sort((a, b) => a - b).map((number) => getAMSModuleData(hass, number)).filter(Boolean);
