@@ -729,7 +729,7 @@ var BambuLabCardEditor = class extends HTMLElement {
         </button>
       </div>
     `;
-    this.shadowRoot.querySelector("#printerName").addEventListener("change", (event) => {
+    this.shadowRoot.querySelector("#printerName").addEventListener("input", (event) => {
       this._config.printer.name = event.target.value;
       this.fireConfigChanged();
     });
