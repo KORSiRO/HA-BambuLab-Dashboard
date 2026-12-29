@@ -4,7 +4,11 @@ import {
   detectBambuEntities
 } from "./detection.js";
 
-import { normalizeConfig } from "./config.js";
+import {
+  normalizeConfig,
+  AMS_MODELS,
+  createAMSModule
+} from "./config.js";
 
 const PRINTER_FIELDS = {
   progress: "Progression",
@@ -24,13 +28,6 @@ const PRINTER_FIELDS = {
   pause: "Pause",
   resume: "Reprise",
   stop: "Arrêt"
-};
-
-const AMS_MODELS = {
-  "AMS": 4,
-  "AMS 2 Pro": 4,
-  "AMS HT": 1,
-  "AMS Lite": 4
 };
 
 const AMS_FIELDS = {
@@ -82,23 +79,15 @@ class BambuLabCardEditor extends HTMLElement {
   }
 
   addModule() {
-    const number = this._config.ams.modules.length + 1;
+  const number = this._config.ams.modules.length + 1;
 
-    this._config.ams.modules.push({
-      id: `ams_${Date.now()}`,
-      name: `AMS ${number}`,
-      model: "AMS",
-      active: "",
-      status: "",
-      humidity: "",
-      humidity_index: "",
-      temperature: "",
-      slots: ["", "", "", ""]
-    });
+  this._config.ams.modules.push(
+    createAMSModule(number, "AMS")
+  );
 
-    this.fireConfigChanged();
-    this.render();
-  }
+  this.fireConfigChanged();
+  this.render();
+}
 
   updateModule(index, key, value) {
     const module = this._config.ams.modules[index];
@@ -108,7 +97,8 @@ class BambuLabCardEditor extends HTMLElement {
     module[key] = value;
 
     if (key === "model") {
-      const count = AMS_MODELS[value] || 4;
+      const count = AMS_MODELS[value]?.slots || 4;
+
       module.slots = Array.from(
         { length: count },
         (_, slotIndex) => module.slots?.[slotIndex] || ""
