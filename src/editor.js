@@ -517,12 +517,9 @@ class BambuLabCardEditor extends HTMLElement {
     `;
 
     this.shadowRoot.querySelector("#printerName")
-      .addEventListener("input", event => {
-        this.updateConfig(
-          "printer",
-          "name",
-          event.target.value
-        );
+      .addEventListener("change", event => {
+        this._config.printer.name = event.target.value;
+        this.fireConfigChanged();
       });
 
     this.shadowRoot.querySelector("#printerModel")
