@@ -58,7 +58,7 @@ function getEntity(hass, entityId) {
 
 // src/detection.js
 function getAvailableEntities(hass) {
-  if (!hass || !hass.states) {
+  if (!hass?.states) {
     return [];
   }
   return Object.entries(hass.states).map(([entityId, entity]) => ({
