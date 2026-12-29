@@ -268,7 +268,7 @@ custom_fields:
         value !== 'unavailable';
 
       const mask = '/local/bambu/filament_couleur.png';
-      const reflections = '/local/bambu/filament_reflets_11.png';
+      const reflections = '/local/bambu/filament_reflets.png';
       const spool = '/local/bambu/bobine_vide.png';
       const emptyspool = '/local/bambu/bobine_vide.png';
       
