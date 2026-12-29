@@ -306,12 +306,50 @@ var BambuLabCardEditor = class extends HTMLElement {
     this.fireConfigChanged();
   }
   addModule() {
-    const number = this._config.ams.modules.length + 1;
+    const usedNumbers = this._config.ams.modules.map((module) => Number(
+      String(module.id || "").replace("ams_", "")
+    )).filter((number2) => Number.isInteger(number2) && number2 > 0);
+    let number = 1;
+    while (usedNumbers.includes(number)) {
+      number++;
+    }
     this._config.ams.modules.push(
       createAMSModule(number, "AMS")
     );
     this.fireConfigChanged();
     this.render();
+  }
+  detectModules() {
+    if (!this._hass) return;
+    const detected = detectBambuEntities(this._hass);
+    const detectedModules = detected.ams.modules || [];
+    let added = 0;
+    for (const detectedModule of detectedModules) {
+      const alreadyExists = this._config.ams.modules.some(
+        (module2) => module2.id === detectedModule.id
+      );
+      if (alreadyExists) continue;
+      const number = Number(
+        detectedModule.id.replace("ams_", "")
+      );
+      const module = createAMSModule(number, "AMS");
+      module.id = detectedModule.id;
+      module.name = detectedModule.name;
+      module.slots = Array.from(
+        { length: 4 },
+        (_, index) => detectedModule.slots[index + 1]?.entity_id || ""
+      );
+      for (const [key, entity] of Object.entries(
+        detectedModule.entities
+      )) {
+        module[key] = entity.entity_id;
+      }
+      this._config.ams.modules.push(module);
+      added++;
+    }
+    this.fireConfigChanged();
+    this.render();
+    return added;
   }
   updateModule(index, key, value) {
     const module = this._config.ams.modules[index];
@@ -336,6 +374,7 @@ var BambuLabCardEditor = class extends HTMLElement {
     const entities = getAvailableEntities(this._hass);
     return `
       <option value="">Non configur\xE9</option>
+
       ${entities.map((entity) => `
         <option
           value="${entity.entity_id}"
@@ -349,18 +388,6 @@ var BambuLabCardEditor = class extends HTMLElement {
   render() {
     if (!this._config || !this._hass) return;
     const detected = detectBambuEntities(this._hass);
-    const entities = getAvailableEntities(this._hass);
-    const models = [
-      "A1",
-      "A1 Mini",
-      "P1P",
-      "P1S",
-      "X1",
-      "X1 Carbon",
-      "X1E",
-      "H2D",
-      "H2S"
-    ];
     this.shadowRoot.innerHTML = `
       <style>
         .section {
@@ -377,7 +404,8 @@ var BambuLabCardEditor = class extends HTMLElement {
           font-weight: 500;
         }
 
-        input, select {
+        input,
+        select {
           box-sizing: border-box;
           width: 100%;
           padding: 10px;
@@ -419,17 +447,34 @@ var BambuLabCardEditor = class extends HTMLElement {
 
         <div class="field">
           <label>Nom de l'imprimante</label>
-          <input id="printerName"
-            value="${this._config.printer.name || ""}" />
+
+          <input
+            id="printerName"
+            value="${this._config.printer.name || ""}"
+          />
         </div>
 
         <div class="field">
           <label>Mod\xE8le</label>
+
           <select id="printerModel">
             <option value="">S\xE9lectionner un mod\xE8le</option>
-            ${models.map((model) => `
-              <option value="${model}"
-                ${this._config.printer.model === model ? "selected" : ""}>
+
+            ${[
+      "A1",
+      "A1 Mini",
+      "P1P",
+      "P1S",
+      "X1",
+      "X1 Carbon",
+      "X1E",
+      "H2D",
+      "H2S"
+    ].map((model) => `
+              <option
+                value="${model}"
+                ${this._config.printer.model === model ? "selected" : ""}
+              >
                 ${model}
               </option>
             `).join("")}
@@ -443,6 +488,7 @@ var BambuLabCardEditor = class extends HTMLElement {
         ${Object.entries(PRINTER_FIELDS).map(([key, label]) => `
           <div class="field">
             <label>${label}</label>
+
             <select data-printer-field="${key}">
               ${this.entityOptions(this._config.printer[key])}
             </select>
@@ -454,9 +500,9 @@ var BambuLabCardEditor = class extends HTMLElement {
         <h3>Modules AMS</h3>
 
         <p class="description">
-          ${Object.keys(detected.ams.modules).length}
+          ${(detected.ams.modules || []).length}
           module(s) potentiel(s) d\xE9tect\xE9(s).
-          Configure les modules manuellement ci-dessous.
+          Configure les modules ci-dessous.
         </p>
 
         <div id="modules">
@@ -466,17 +512,26 @@ var BambuLabCardEditor = class extends HTMLElement {
 
               <div class="field">
                 <label>Nom du module</label>
-                <input data-module="${index}"
+
+                <input
+                  data-module="${index}"
                   data-key="name"
-                  value="${module.name || ""}" />
+                  value="${module.name || ""}"
+                />
               </div>
 
               <div class="field">
                 <label>Mod\xE8le</label>
-                <select data-module="${index}" data-key="model">
+
+                <select
+                  data-module="${index}"
+                  data-key="model"
+                >
                   ${Object.entries(AMS_MODELS).map(([model, details]) => `
-                    <option value="${model}"
-                      ${module.model === model ? "selected" : ""}>
+                    <option
+                      value="${model}"
+                      ${module.model === model ? "selected" : ""}
+                    >
                       ${model} (${details.slots} emplacement${details.slots > 1 ? "s" : ""})
                     </option>
                   `).join("")}
@@ -486,7 +541,11 @@ var BambuLabCardEditor = class extends HTMLElement {
               ${Object.entries(AMS_FIELDS).map(([key, label]) => `
                 <div class="field">
                   <label>${label}</label>
-                  <select data-module="${index}" data-key="${key}">
+
+                  <select
+                    data-module="${index}"
+                    data-key="${key}"
+                  >
                     ${this.entityOptions(module[key])}
                   </select>
                 </div>
@@ -497,28 +556,48 @@ var BambuLabCardEditor = class extends HTMLElement {
               ${(module.slots || []).map((slot, slotIndex) => `
                 <div class="field">
                   <label>Emplacement ${slotIndex + 1}</label>
-                  <select data-module="${index}"
-                    data-slot="${slotIndex}">
+
+                  <select
+                    data-module="${index}"
+                    data-slot="${slotIndex}"
+                  >
                     ${this.entityOptions(slot)}
                   </select>
                 </div>
               `).join("")}
 
-              <button class="remove" data-remove="${index}">
+              <button
+                class="remove"
+                data-remove="${index}"
+              >
                 Supprimer ce module
               </button>
             </div>
           `).join("")}
         </div>
 
-        <button id="addModule">+ Ajouter un AMS</button>
+        <button id="detectModules">
+          D\xE9tecter les AMS
+        </button>
+
+        <button id="addModule">
+          + Ajouter un AMS
+        </button>
       </div>
     `;
     this.shadowRoot.querySelector("#printerName").addEventListener("change", (event) => {
-      this.updateConfig("printer", "name", event.target.value);
+      this.updateConfig(
+        "printer",
+        "name",
+        event.target.value
+      );
     });
     this.shadowRoot.querySelector("#printerModel").addEventListener("change", (event) => {
-      this.updateConfig("printer", "model", event.target.value);
+      this.updateConfig(
+        "printer",
+        "model",
+        event.target.value
+      );
     });
     this.shadowRoot.querySelectorAll("[data-printer-field]").forEach((select) => {
       select.addEventListener("change", (event) => {
@@ -542,10 +621,17 @@ var BambuLabCardEditor = class extends HTMLElement {
         }
       });
     });
-    this.shadowRoot.querySelector("#addModule").addEventListener("click", () => this.addModule());
+    this.shadowRoot.querySelector("#detectModules").addEventListener("click", () => {
+      this.detectModules();
+    });
+    this.shadowRoot.querySelector("#addModule").addEventListener("click", () => {
+      this.addModule();
+    });
     this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
       button.addEventListener("click", (event) => {
-        this.removeModule(Number(event.target.dataset.remove));
+        this.removeModule(
+          Number(event.target.dataset.remove)
+        );
       });
     });
   }
