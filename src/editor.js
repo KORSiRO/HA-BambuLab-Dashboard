@@ -255,10 +255,10 @@ class BambuLabCardEditor extends HTMLElement {
               <div class="field">
                 <label>Modèle</label>
                 <select data-module="${index}" data-key="model">
-                  ${Object.entries(AMS_MODELS).map(([model, count]) => `
+                  ${Object.entries(AMS_MODELS).map(([model, details]) => `
                     <option value="${model}"
                       ${module.model === model ? "selected" : ""}>
-                      ${model} (${count} emplacement${count > 1 ? "s" : ""})
+                      ${model} (${details.slots} emplacement${details.slots > 1 ? "s" : ""})
                     </option>
                   `).join("")}
                 </select>
