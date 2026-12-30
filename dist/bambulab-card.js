@@ -838,7 +838,7 @@ var BambuLabCard = class extends HTMLElement {
     return 8;
   }
   static getConfigElement() {
-    return document.createElement("bambulab-card-editor");
+    return document.createElement("bambulab-card-editor-v2");
   }
   static getStubConfig() {
     return {
