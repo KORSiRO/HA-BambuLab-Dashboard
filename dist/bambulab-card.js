@@ -523,7 +523,8 @@ var BambuLabCardEditor = class extends HTMLElement {
     this.fireConfigChanged();
   }
   addModule() {
-    const usedNumbers = this._config.ams.modules.map(
+    const modules = this._config.ams.modules;
+    const usedNumbers = modules.map(
       (module) => Number(String(module.id || "").replace("ams_", ""))
     ).filter(
       (number2) => Number.isInteger(number2) && number2 > 0
@@ -532,9 +533,17 @@ var BambuLabCardEditor = class extends HTMLElement {
     while (usedNumbers.includes(number)) {
       number++;
     }
-    this._config.ams.modules.push(
-      createAMSModule(number, "AMS")
-    );
+    const newModule = createAMSModule(number, "AMS");
+    this._config = {
+      ...this._config,
+      ams: {
+        ...this._config.ams,
+        modules: [
+          ...modules,
+          newModule
+        ]
+      }
+    };
     this.fireConfigChanged();
     this.render();
   }
