@@ -78,13 +78,11 @@ export function normalizeAMSModule(module, index) {
     ? module.slots
     : [];
 
-  const slotCount = getAMSModuleSlotCount(
-    model,
-    existingSlots.length
-  );
+  // Le modèle sélectionné détermine le nombre d'emplacements.
+  const slotCount = AMS_MODELS[model].slots;
 
   return {
-    ...createAMSModule(index, model, slotCount),
+    ...createAMSModule(index, model),
     ...module,
     model,
     slots: Array.from(
@@ -93,6 +91,7 @@ export function normalizeAMSModule(module, index) {
     )
   };
 }
+
 
 export function normalizeConfig(config = {}) {
   const modules = Array.isArray(config.ams?.modules)
