@@ -614,9 +614,9 @@ class BambuLabCardEditor extends HTMLElement {
   }
 }
 
-if (!customElements.get("bambulab-card-editor")) {
+if (!customElements.get("bambulab-card-editor-v2")) {
   customElements.define(
-    "bambulab-card-editor",
+    "bambulab-card-editor-v2",
     BambuLabCardEditor
   );
 }
