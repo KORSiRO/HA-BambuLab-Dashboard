@@ -627,13 +627,15 @@ var BambuLabCardEditor = class extends HTMLElement {
         (_, slotIndex) => currentModule.slots?.[slotIndex] || ""
       );
     }
-    this._config.ams.modules[index] = updatedModule;
-    console.log(
-      "[BambuLab Editor] Mod\xE8le appliqu\xE9 :",
-      updatedModule.model,
-      "Nombre d'emplacements :",
-      updatedModule.slots.length
-    );
+    this._config = {
+      ...this._config,
+      ams: {
+        ...this._config.ams,
+        modules: this._config.ams.modules.map(
+          (module, moduleIndex) => moduleIndex === index ? updatedModule : module
+        )
+      }
+    };
     this.fireConfigChanged();
     this.render();
   }
