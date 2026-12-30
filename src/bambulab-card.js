@@ -1,7 +1,8 @@
 
 import {
   normalizeConfig,
-  getEntity
+  getEntity,
+  AMS_MODELS
 } from "./config.js";
 
 import "./editor.js";
@@ -164,7 +165,9 @@ class BambuLabCard extends HTMLElement {
               </div>
 
               <div class="ams-slots">
-                ${(module.slots || []).map((entityId, slotIndex) => {
+                ${(module.slots || [])
+                  .slice(0, AMS_MODELS[module.model]?.slots || module.slots.length)
+                  .map((entityId, slotIndex) => {
                   const slot = getSlotData(entityId);
 
                   if (!slot || slot.empty) {
