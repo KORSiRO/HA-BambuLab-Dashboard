@@ -614,16 +614,20 @@ var BambuLabCardEditor = class extends HTMLElement {
     return updated;
   }
   updateModule(index, key, value) {
-    const module = this._config.ams.modules[index];
-    if (!module) return;
-    module[key] = value;
+    const currentModule = this._config.ams.modules[index];
+    if (!currentModule) return;
+    const updatedModule = {
+      ...currentModule,
+      [key]: value
+    };
     if (key === "model") {
       const count = AMS_MODELS[value]?.slots || 4;
-      module.slots = Array.from(
+      updatedModule.slots = Array.from(
         { length: count },
-        (_, slotIndex) => module.slots?.[slotIndex] || ""
+        (_, slotIndex) => currentModule.slots?.[slotIndex] || ""
       );
     }
+    this._config.ams.modules[index] = updatedModule;
     this.fireConfigChanged();
     this.render();
   }
