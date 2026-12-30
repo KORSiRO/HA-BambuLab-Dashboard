@@ -1009,6 +1009,11 @@ var BambuLabCardEditor = class extends HTMLElement {
       input.addEventListener("change", (event) => {
         const index = Number(event.target.dataset.module);
         const key = event.target.dataset.key;
+        console.log(
+          "[BambuLab Editor] Module modifi\xE9 :",
+          key,
+          event.target.value
+        );
         const slot = event.target.dataset.slot;
         if (slot !== void 0) {
           this._config.ams.modules[index].slots[Number(slot)] = event.target.value;
