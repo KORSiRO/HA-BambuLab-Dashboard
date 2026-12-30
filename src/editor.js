@@ -250,7 +250,12 @@ updateModule(index, key, value) {
   }
 
   this._config.ams.modules[index] = updatedModule;
-
+  console.log(
+    "[BambuLab Editor] Modèle appliqué :",
+    updatedModule.model,
+    "Nombre d'emplacements :",
+    updatedModule.slots.length
+  );
   this.fireConfigChanged();
   this.render();
 }
