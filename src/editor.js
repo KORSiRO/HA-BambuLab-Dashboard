@@ -230,26 +230,31 @@ const printerEntities = detected.printer || {};
     return updated;
   }
 
+updateModule(index, key, value) {
+  const currentModule = this._config.ams.modules[index];
 
-  updateModule(index, key, value) {
-    const module = this._config.ams.modules[index];
+  if (!currentModule) return;
 
-    if (!module) return;
+  const updatedModule = {
+    ...currentModule,
+    [key]: value
+  };
 
-    module[key] = value;
+  if (key === "model") {
+    const count = AMS_MODELS[value]?.slots || 4;
 
-    if (key === "model") {
-      const count = AMS_MODELS[value]?.slots || 4;
-
-      module.slots = Array.from(
-        { length: count },
-        (_, slotIndex) => module.slots?.[slotIndex] || ""
-      );
-    }
-
-    this.fireConfigChanged();
-    this.render();
+    updatedModule.slots = Array.from(
+      { length: count },
+      (_, slotIndex) => currentModule.slots?.[slotIndex] || ""
+    );
   }
+
+  this._config.ams.modules[index] = updatedModule;
+
+  this.fireConfigChanged();
+  this.render();
+}
+
 
   removeModule(index) {
     this._config.ams.modules.splice(index, 1);
