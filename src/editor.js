@@ -310,7 +310,12 @@ class BambuLabCardEditor extends HTMLElement {
   render() {
     if (!this._config || !this._hass) return;
 
-    const detected = detectBambuEntities(this._hass);
+    const detected = detectBambuEntities(
+      this._hass,
+      this._config.printer.device_id || ""
+    );
+
+    const detectedPrinters = detected.printers || [];
     const detectedModules = detected.ams.modules || [];
 
     this.shadowRoot.innerHTML = `
@@ -399,6 +404,23 @@ class BambuLabCardEditor extends HTMLElement {
 
       <div class="section">
         <h3>Imprimante</h3>
+
+      <div class="field">
+        <label>Imprimante Home Assistant détectée</label>
+
+        <select id="printerDevice">
+          <option value="">Sélectionner une imprimante</option>
+
+          ${detectedPrinters.map(printer => `
+            <option
+              value="${printer.id}"
+              ${this._config.printer.device_id === printer.id ? "selected" : ""}
+            >
+              ${this.escapeHTML(printer.name)} (${this.escapeHTML(printer.model)})
+            </option>
+          `).join("")}
+        </select>
+      </div>
 
         <div class="field">
           <label>Nom de l'imprimante</label>
@@ -582,6 +604,24 @@ class BambuLabCardEditor extends HTMLElement {
       );
     });
 
+    this.shadowRoot.querySelector("#printerDevice")
+      .addEventListener("change", event => {
+        this._config.printer.device_id = event.target.value;
+
+        const selectedPrinter = detectedPrinters.find(
+          printer => printer.id === event.target.value
+        );
+
+        if (selectedPrinter) {
+          this._config.printer.name = selectedPrinter.name;
+          this._config.printer.model = selectedPrinter.model;
+          this._printerNameDraft = selectedPrinter.name;
+        }
+
+        this.fireConfigChanged();
+        this.render();
+      });
+    
     this.shadowRoot.querySelector("#printerModel")
       .addEventListener("change", event => {
         this.updateConfig(
