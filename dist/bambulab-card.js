@@ -62,12 +62,9 @@ function createAMSModule(index, model = "AMS", detectedCount = 0) {
 function normalizeAMSModule(module, index) {
   const model = AMS_MODELS[module?.model] ? module.model : "AMS";
   const existingSlots = Array.isArray(module?.slots) ? module.slots : [];
-  const slotCount = getAMSModuleSlotCount(
-    model,
-    existingSlots.length
-  );
+  const slotCount = AMS_MODELS[model].slots;
   return {
-    ...createAMSModule(index, model, slotCount),
+    ...createAMSModule(index, model),
     ...module,
     model,
     slots: Array.from(
