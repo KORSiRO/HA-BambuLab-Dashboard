@@ -678,6 +678,11 @@ const printerEntities = detected.printer || {};
         input.addEventListener("change", event => {
           const index = Number(event.target.dataset.module);
           const key = event.target.dataset.key;
+          console.log(
+            "[BambuLab Editor] Module modifié :",
+            key,
+            event.target.value
+          );
           const slot = event.target.dataset.slot;
 
           if (slot !== undefined) {
