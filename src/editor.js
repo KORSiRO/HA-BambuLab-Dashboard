@@ -259,14 +259,27 @@ updateModule(index, key, value) {
       )
     }
   };
-
+  
+  console.log("[DEBUG AMS]", {
+    modele: this._config.ams.modules[index].model,
+    nombreEmplacements: this._config.ams.modules[index].slots.length
+  });
+  
   this.fireConfigChanged();
   this.render();
 }
 
 
   removeModule(index) {
-    this._config.ams.modules.splice(index, 1);
+    this._config = {
+      ...this._config,
+      ams: {
+        ...this._config.ams,
+        modules: this._config.ams.modules.filter(
+          (_, moduleIndex) => moduleIndex !== index
+        )
+      }
+    };
 
     this.fireConfigChanged();
     this.render();
