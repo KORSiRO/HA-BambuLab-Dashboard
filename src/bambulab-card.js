@@ -41,7 +41,7 @@ class BambuLabCard extends HTMLElement {
   }
 
   static getConfigElement() {
-    return document.createElement("bambulab-card-editor");
+    return document.createElement("bambulab-card-editor-v2");
   }
 
   static getStubConfig() {
