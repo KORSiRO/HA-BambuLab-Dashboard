@@ -95,7 +95,9 @@ class BambuLabCardEditor extends HTMLElement {
   }
 
   addModule() {
-    const usedNumbers = this._config.ams.modules
+    const modules = this._config.ams.modules;
+
+    const usedNumbers = modules
       .map(module =>
         Number(String(module.id || "").replace("ams_", ""))
       )
@@ -109,13 +111,23 @@ class BambuLabCardEditor extends HTMLElement {
       number++;
     }
 
-    this._config.ams.modules.push(
-      createAMSModule(number, "AMS")
-    );
+    const newModule = createAMSModule(number, "AMS");
+
+    this._config = {
+      ...this._config,
+      ams: {
+        ...this._config.ams,
+        modules: [
+          ...modules,
+          newModule
+        ]
+      }
+    };
 
     this.fireConfigChanged();
     this.render();
   }
+  
   detectPrinterEntities() {
     if (!this._hass) return 0;
 
