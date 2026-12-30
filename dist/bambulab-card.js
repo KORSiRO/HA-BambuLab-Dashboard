@@ -377,6 +377,24 @@ var BambuLabCardEditor = class extends HTMLElement {
     this.fireConfigChanged();
     this.render();
   }
+  detectPrinterEntities() {
+    if (!this._hass) return 0;
+    const detected = detectBambuEntities(this._hass);
+    const printerEntities = detected.printer || {};
+    let updated = 0;
+    for (const key of Object.keys(PRINTER_FIELDS)) {
+      const currentEntity = this._config.printer[key];
+      if (currentEntity) continue;
+      const candidates = printerEntities[key] || [];
+      if (candidates.length === 1) {
+        this._config.printer[key] = candidates[0].entity_id;
+        updated++;
+      }
+    }
+    this.fireConfigChanged();
+    this.render();
+    return updated;
+  }
   detectModules() {
     if (!this._hass) return 0;
     const detected = detectBambuEntities(this._hass);
