@@ -968,7 +968,11 @@ var BambuLabCardEditor = class extends HTMLElement {
       );
       if (selectedPrinter) {
         this._config.printer.name = selectedPrinter.name;
-        this._config.printer.model = selectedPrinter.model;
+        const modelAliases = {
+          "X1C": "X1 Carbon",
+          "X1 Carbon": "X1 Carbon"
+        };
+        this._config.printer.model = modelAliases[selectedPrinter.model] || selectedPrinter.model;
         this._printerNameDraft = selectedPrinter.name;
       }
       this.fireConfigChanged();
